@@ -1,0 +1,13 @@
+target/
+.env
+data/
+node_modules/
+.vaadin/
+frontend/generated/
+node/
+.idea/
+*.iml
+.m2/
+app.jar
+latest-app.zip
+/package-lock.json

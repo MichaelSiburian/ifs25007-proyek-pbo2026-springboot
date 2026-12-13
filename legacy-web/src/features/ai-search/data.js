@@ -1,0 +1,36 @@
+export const MK = [
+  'AOK',
+  'JARKOM',
+  'Kalkulus',
+  'Fisika Dasar',
+  'Basis Data',
+  'Pemrograman',
+  'Statistika',
+  'Algoritma',
+  'Sistem Digital',
+];
+export const NEED = {
+  AOK: ['mouse', 'kalkulator'],
+  JARKOM: ['penggaris'],
+  Kalkulus: ['kalkulator', 'buku kalkulus'],
+  'Fisika Dasar': ['kalkulator', 'penggaris'],
+  'Basis Data': ['mouse'],
+  Pemrograman: ['mouse'],
+  Statistika: ['kalkulator'],
+  Algoritma: ['kertas'],
+  'Sistem Digital': ['kabel hdmi', 'kalkulator'],
+};
+export const KW = [
+  'mouse',
+  'kalkulator',
+  'alat tulis',
+  'kertas',
+  'penggaris',
+  'kabel',
+  'jas',
+  'payung',
+  'power bank',
+  'kamera',
+  'remote',
+  'kemeja',
+];

@@ -1,0 +1,174 @@
+/* ===== Responsif: ponsel (Android/iOS), tablet, desktop =====
+   Titik patah: ≤900px tablet/ponsel (navigasi bawah), ≤600px ponsel, ≤380px ponsel kecil. */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  overscroll-behavior-y: none;
+}
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+button,
+a,
+[onclick],
+.chip,
+select {
+  touch-action: manipulation;
+}
+
+/* Tombol pengaturan: hanya tampil di layar kecil */
+#fxm {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  /* Kontrol melayang pindah ke header supaya tidak menutupi konten (mis. tombol kirim chat) */
+  #fxm {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    z-index: 120;
+    top: 14px;
+    right: 172px;
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+    border-radius: 12px;
+    border: 2px solid var(--forest-line);
+    background: var(--btn2);
+    color: var(--tx);
+    box-shadow: var(--sh-1);
+    cursor: pointer;
+  }
+  .appin #fxm {
+    right: 112px;
+    top: 18px;
+  }
+  #snd,
+  #lite,
+  #thm {
+    display: none;
+  }
+  .fxopen #snd,
+  .fxopen #lite,
+  .fxopen #thm {
+    display: grid;
+    position: fixed;
+    top: 68px;
+    bottom: auto;
+    z-index: 120;
+    width: 44px;
+    height: 44px;
+  }
+  .fxopen #thm {
+    right: 8px;
+  }
+  .fxopen #lite {
+    right: 60px;
+  }
+  .fxopen #snd {
+    right: 112px;
+  }
+
+  /* Ruang untuk navigasi bawah + area aman (notch / gesture bar Android) */
+  .appin .wrap {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  .bnav-admin a {
+    flex: 1;
+  }
+
+  /* Input ≥16px agar browser tidak memperbesar halaman saat fokus */
+  input,
+  select,
+  textarea,
+  .in {
+    font-size: 16px !important;
+  }
+  /* Area sentuh minimum 44px */
+  .btn,
+  .chip,
+  .bnav a,
+  .nl a,
+  button {
+    min-height: 44px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Tabel admin: gulir horizontal di dalam kartu */
+  .cd:has(table),
+  .tw {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    min-width: 520px;
+  }
+}
+
+@media (max-width: 600px) {
+  .wrap {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  h1 {
+    word-break: break-word;
+  }
+  .modal,
+  .sheet {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+  .toast {
+    max-width: calc(100vw - 32px);
+  }
+}
+
+@media (max-width: 380px) {
+  .top .lg {
+    transform: scale(0.9);
+    transform-origin: left center;
+  }
+  .bnav a span:last-child {
+    font-size: 10px;
+  }
+}
+
+/* Tablet: konten tidak terlalu melebar */
+@media (min-width: 601px) and (max-width: 900px) {
+  .wrap {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+
+/* Layar pendek / landscape ponsel */
+@media (max-height: 480px) and (orientation: landscape) {
+  .bnav {
+    height: 52px;
+  }
+  .appin .wrap {
+    padding-bottom: 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

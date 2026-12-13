@@ -1,0 +1,64 @@
+package org.delcom.ifs25007springbootdelshare.domain.entity;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+/** Transaksi pinjam atau permintaan barang antara peminjam dan pemilik. */
+public record Loan(
+        Integer id,
+        Integer itemId,
+        Integer borrowerId,
+        Integer ownerId,
+        LocalDate requestDate,
+        LoanStatus status,
+        LocalDate startDate,
+        LocalDate endDate,
+        LocalTime pickedTime,
+        LocalDate returnedDate,
+        LocalTime returnedTime,
+        boolean late,
+        LoanStatus suspendedFrom,
+        boolean remindedBefore,
+        boolean remindedDue,
+        boolean remindedLate,
+        LocalDateTime createdAt) {
+
+    public Loan withId(Integer newId) {
+        return new Loan(newId, itemId, borrowerId, ownerId, requestDate, status, startDate, endDate, pickedTime,
+                returnedDate, returnedTime, late, suspendedFrom, remindedBefore, remindedDue, remindedLate,
+                createdAt);
+    }
+
+    public Loan withStatus(LoanStatus newStatus) {
+        return new Loan(id, itemId, borrowerId, ownerId, requestDate, newStatus, startDate, endDate, pickedTime,
+                returnedDate, returnedTime, late, suspendedFrom, remindedBefore, remindedDue, remindedLate,
+                createdAt);
+    }
+
+    public Loan withPicked(LoanStatus newStatus, LocalTime picked) {
+        return new Loan(id, itemId, borrowerId, ownerId, requestDate, newStatus, startDate, endDate, picked,
+                returnedDate, returnedTime, late, suspendedFrom, remindedBefore, remindedDue, remindedLate,
+                createdAt);
+    }
+
+    public Loan withReturned(LocalDate day, LocalTime time, boolean wasLate) {
+        return new Loan(id, itemId, borrowerId, ownerId, requestDate, LoanStatus.SELESAI, startDate, endDate,
+                pickedTime, day, time, wasLate, suspendedFrom, remindedBefore, remindedDue, remindedLate,
+                createdAt);
+    }
+
+    public Loan withSuspended(LoanStatus newStatus, LoanStatus from) {
+        return new Loan(id, itemId, borrowerId, ownerId, requestDate, newStatus, startDate, endDate, pickedTime,
+                returnedDate, returnedTime, late, from, remindedBefore, remindedDue, remindedLate, createdAt);
+    }
+
+    public Loan withReminders(boolean before, boolean due, boolean overdue) {
+        return new Loan(id, itemId, borrowerId, ownerId, requestDate, status, startDate, endDate, pickedTime,
+                returnedDate, returnedTime, late, suspendedFrom, before, due, overdue, createdAt);
+    }
+
+    public boolean involves(Integer userId) {
+        return ownerId.equals(userId) || borrowerId.equals(userId);
+    }
+}

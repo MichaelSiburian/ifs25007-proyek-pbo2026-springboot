@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: delshare
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:proyek_pbo2026_delshare}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 20MB
+  web:
+    resources:
+      # /uploads/** dilayani dari ./data/uploads; /icons/** dari classpath META-INF/resources
+      static-locations: classpath:/META-INF/resources/,classpath:/resources/,classpath:/static/,classpath:/public/,file:${app.data-dir}/
+
+server:
+  port: ${APP_PORT:8080}
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+
+app:
+  data-dir: ./data
+  demo-login: ${APP_DEMO:false}
+
+vaadin:
+  launch-browser: false
