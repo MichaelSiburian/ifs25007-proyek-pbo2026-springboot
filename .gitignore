@@ -11,3 +11,5 @@ node/
 app.jar
 latest-app.zip
 /package-lock.json
+
+src/main/frontend/generated/
