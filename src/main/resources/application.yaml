@@ -21,6 +21,9 @@ server:
       timeout: 30m
       cookie:
         http-only: true
+        # Secure: cookie JSESSIONID hanya dikirim lewat HTTPS. Untuk uji lewat http:// non-localhost
+        # (mis. IP LAN) set SESSION_COOKIE_SECURE=false.
+        secure: ${SESSION_COOKIE_SECURE:true}
         same-site: lax
 
 app:

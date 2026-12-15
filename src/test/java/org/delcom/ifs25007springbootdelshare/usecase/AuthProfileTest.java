@@ -132,10 +132,14 @@ class AuthProfileTest {
         assertEquals("0812", u.whatsapp());
         // email sendiri boleh tetap
         fx.profile.updateInfo(fx.owner.id(), new InfoCommand("M", "1", "p", "a", "new@del.ac.id", "w"));
+        // NIM sendiri boleh tetap
+        fx.profile.updateInfo(fx.owner.id(), new InfoCommand("M", "1", "p", "a", "new@del.ac.id", "w"));
         assertMessage("Nama, NIM, dan email wajib diisi.",
                 () -> fx.profile.updateInfo(fx.owner.id(), new InfoCommand("", "1", "p", "a", "x@y.z", "w")));
         assertMessage("Email sudah digunakan akun lain.", () -> fx.profile.updateInfo(fx.owner.id(),
                 new InfoCommand("M", "1", "p", "a", "luffy@del.ac.id", "w")));
+        assertMessage("NIM sudah digunakan akun lain.", () -> fx.profile.updateInfo(fx.owner.id(),
+                new InfoCommand("M", fx.borrower.nim(), "p", "a", "new@del.ac.id", "w")));
         assertThrows(EntityNotFoundException.class, () -> fx.profile.get(999));
     }
 

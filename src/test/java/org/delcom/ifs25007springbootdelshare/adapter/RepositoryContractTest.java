@@ -25,7 +25,7 @@ class RepositoryContractTest {
     private static final LocalDate DAY = LocalDate.of(2026, 12, 8);
 
     private User user(Repos r, String name) {
-        return r.users().save(new User(null, name, "Nama " + name, "Full " + name, "11S2500" + name.length(), "S1",
+        return r.users().save(new User(null, name, "Nama " + name, "Full " + name, "NIM-" + name, "S1",
                 "2025", "0812", name + "@del.ac.id", "hash", Role.USER, null, false, NOW, NOW));
     }
 

@@ -54,6 +54,8 @@ public class ProfileUseCase {
         required(Validation.filled(c.fullName(), c.nim(), email), "Nama, NIM, dan email wajib diisi.");
         users.findByLogin(email).ifPresent(other -> required(other.id().equals(userId),
                 "Email sudah digunakan akun lain."));
+        users.findByLogin(clean(c.nim())).ifPresent(other -> required(other.id().equals(userId),
+                "NIM sudah digunakan akun lain."));
         return users.save(user.withProfile(clean(c.fullName()), clean(c.nim()), c.prodi(), c.angkatan(), email,
                 clean(c.whatsapp())));
     }

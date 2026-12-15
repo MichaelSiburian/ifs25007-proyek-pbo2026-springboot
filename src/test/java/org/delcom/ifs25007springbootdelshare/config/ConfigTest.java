@@ -23,7 +23,7 @@ class ConfigTest {
         DataSource ds = Repos.dataSource();
         Clock clock = cfg.clock();
         var jdbc = cfg.jdbc(ds);
-        var schema = cfg.schemaInitializer(ds);
+        var schema = cfg.schemaInitializer(ds, "", "", "");
         schema.initialize();
         var users = cfg.userRepository(jdbc, schema);
         var items = cfg.itemRepository(jdbc, schema);

@@ -40,9 +40,13 @@ public class AppConfig {
         return new Jdbc(dataSource);
     }
 
+    /** Migrasi Flyway; DB_MIGRATE_USER/PASSWORD/URL (opsional) memakai akun pemilik tabel, bukan akun aplikasi. */
     @Bean(initMethod = "initialize")
-    public SchemaInitializer schemaInitializer(DataSource dataSource) {
-        return new SchemaInitializer(dataSource);
+    public SchemaInitializer schemaInitializer(DataSource dataSource,
+            @Value("${DB_MIGRATE_URL:${spring.datasource.url:}}") String migrateUrl,
+            @Value("${DB_MIGRATE_USER:}") String migrateUser,
+            @Value("${DB_MIGRATE_PASSWORD:}") String migratePassword) {
+        return new SchemaInitializer(dataSource, migrateUrl, migrateUser, migratePassword);
     }
 
     // ---- repository ----
