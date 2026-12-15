@@ -27,7 +27,7 @@ public class RegisterView extends HtmlPage {
 
     public static final List<String> PRODI = List.of("D3 Teknologi Informasi", "D3 Teknologi Komputer",
             "D4 Teknologi Rekayasa Perangkat Lunak", "S1 Informatika", "S1 Sistem Informasi", "S1 Teknik Elektro",
-            "S1 Manajemen Rekayasa", "S1 Bioteknologi", "S1 Teknik Metalurgi");
+            "S1 Manajemen Rekayasa", "S1 Bioteknologi", "S1 Teknik Bioproses", "S1 Teknik Metalurgi");
     public static final List<String> ANGKATAN = List.of("2021", "2022", "2023", "2024", "2025", "2026");
 
     private final AuthUseCase auth;

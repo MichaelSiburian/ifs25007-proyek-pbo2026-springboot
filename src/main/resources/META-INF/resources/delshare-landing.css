@@ -100,3 +100,6 @@ html:has(.ds-hero){--hh:66px;scroll-snap-type:y proximity;scroll-padding-top:var
 #app .ds-hero p{order:4}
 #app .ds-hero .row{order:5;max-width:460px}
 }
+/* Menu landing: header selalu gelap, jadi hover tidak boleh mengikuti var(--in) yang terang di mode light */
+#app:has(.ds-hero) .top .nl a:hover,
+#app:has(.ds-hero) .top .nl a:focus-visible{background:#FFD273!important;color:#0F1914!important}

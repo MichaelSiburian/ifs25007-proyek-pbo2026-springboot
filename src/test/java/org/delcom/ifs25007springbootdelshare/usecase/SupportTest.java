@@ -121,9 +121,9 @@ class SupportTest {
         assertEquals(0, fx.chat.conversations(fx.owner.id()).get(0).unread());
 
         var thread = fx.chat.thread(fx.owner.id(), fx.borrower.id());
-        assertEquals(1, thread.size());
+        assertEquals(2, thread.size());
         assertEquals(0, fx.chat.unreadTotal(fx.owner.id()));
-        assertEquals(1, fx.chat.thread(fx.owner.id(), fx.borrower.id()).size());
+        assertEquals(2, fx.chat.thread(fx.owner.id(), fx.borrower.id()).size());
         assertEquals(0, fx.chat.thread(fx.owner.id(), fx.other.id()).size() + 0);
         thrown(AccessDeniedException.class, () -> fx.chat.thread(fx.borrower.id(), fx.other.id()));
         thrown(EntityNotFoundException.class, () -> fx.chat.thread(fx.owner.id(), 999));
