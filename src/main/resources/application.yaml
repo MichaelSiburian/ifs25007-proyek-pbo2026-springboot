@@ -11,8 +11,8 @@ spring:
       max-request-size: 20MB
   web:
     resources:
-      # /uploads/** dilayani dari ./data/uploads; /icons/** dari classpath META-INF/resources
-      static-locations: classpath:/META-INF/resources/,classpath:/resources/,classpath:/static/,classpath:/public/,file:${app.data-dir}/
+      # /icons/** dari classpath META-INF/resources; /uploads/** dilayani UploadController dari database
+      static-locations: classpath:/META-INF/resources/,classpath:/resources/,classpath:/static/,classpath:/public/
 
 server:
   port: ${APP_PORT:8080}
@@ -27,7 +27,6 @@ server:
         same-site: lax
 
 app:
-  data-dir: ./data
   demo-login: ${APP_DEMO:false}
 
 vaadin:

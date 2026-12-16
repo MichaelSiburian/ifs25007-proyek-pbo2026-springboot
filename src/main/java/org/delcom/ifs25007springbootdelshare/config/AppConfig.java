@@ -9,18 +9,20 @@ import org.delcom.ifs25007springbootdelshare.adapter.repository.jdbc.*;
 import org.delcom.ifs25007springbootdelshare.adapter.security.BcryptPasswordHasher;
 import org.delcom.ifs25007springbootdelshare.adapter.security.FirebaseIdTokenVerifier;
 import org.delcom.ifs25007springbootdelshare.adapter.security.TokenSigner;
-import org.delcom.ifs25007springbootdelshare.adapter.storage.LocalFileStorage;
+import org.delcom.ifs25007springbootdelshare.adapter.storage.DbFileStorage;
 import org.delcom.ifs25007springbootdelshare.domain.port.*;
 import org.delcom.ifs25007springbootdelshare.domain.repository.*;
 import org.delcom.ifs25007springbootdelshare.usecase.*;
 import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.logging.Logger;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -111,9 +113,23 @@ public class AppConfig {
         return new BcryptPasswordHasher();
     }
 
+    /** Unggahan disimpan di tabel file_blobs (bergantung pada migrasi skema). */
     @Bean
-    public IFileStorage fileStorage(@Value("${app.data-dir:./data}") String dataDir) {
-        return new LocalFileStorage(Path.of(dataDir, "uploads"));
+    public DbFileStorage fileStorage(Jdbc jdbc, SchemaInitializer schema, Clock clock) {
+        return new DbFileStorage(jdbc, clock);
+    }
+
+    /** Sekali jalan: APP_LEGACY_UPLOAD_DIR=./data/uploads memasukkan foto lama dari disk ke database. */
+    @Bean
+    public ApplicationRunner legacyUploadImporter(DbFileStorage storage,
+            @Value("${APP_LEGACY_UPLOAD_DIR:}") String legacyDir) {
+        return args -> {
+            if (!legacyDir.isBlank()) {
+                int imported = storage.importDirectory(Path.of(legacyDir));
+                Logger.getLogger(AppConfig.class.getName())
+                        .info("Berkas lama dimasukkan ke database: " + imported);
+            }
+        };
     }
 
     @Bean

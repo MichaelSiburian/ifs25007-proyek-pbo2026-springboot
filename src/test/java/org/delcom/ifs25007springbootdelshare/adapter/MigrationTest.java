@@ -32,7 +32,7 @@ class MigrationTest {
         new SchemaInitializer(ds).initialize();
         Jdbc j = new Jdbc(ds);
 
-        assertEquals(Optional.of(2), j.queryOne(
+        assertEquals(Optional.of(3), j.queryOne(
                 "select count(*) from flyway_schema_history where type = 'SQL' and success = true", rs -> rs.getInt(1)));
         insertUser(j, "a", "11S25007");
         assertThrows(DomainException.class, () -> insertUser(j, "b", "11S25007"));
@@ -47,6 +47,8 @@ class MigrationTest {
         Jdbc j = new Jdbc(ds);
         insertUser(j, "lama", "11S25001");
         // Meniru database lama: tabel dan data sudah ada, tetapi belum ada riwayat Flyway.
+        // V3 belum ada di database lama sungguhan, jadi tabelnya dibuang juga agar V3 bisa dijalankan lagi.
+        j.execute("drop table file_blobs");
         j.execute("drop table flyway_schema_history");
 
         init.initialize();
@@ -54,6 +56,7 @@ class MigrationTest {
         assertEquals(Optional.of("BASELINE"), j.queryOne(
                 "select type from flyway_schema_history where version = '1'", rs -> rs.getString(1)));
         assertEquals(Optional.of(1), j.queryOne("select count(*) from users", rs -> rs.getInt(1)));
+        assertEquals(Optional.of(0), j.queryOne("select count(*) from file_blobs", rs -> rs.getInt(1)));
     }
 
     @Test

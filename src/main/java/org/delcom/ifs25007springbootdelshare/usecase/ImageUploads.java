@@ -21,7 +21,7 @@ final class ImageUploads {
 
     static String saveImage(IFileStorage storage, Upload upload) {
         check(upload, IMAGE_EXT, "Format foto harus JPG, PNG, WebP, atau GIF.");
-        return storage.store(upload.name(), upload.data());
+        return storage.store(upload.name(), ImageShrinker.shrink(extension(upload.name()), upload.data()));
     }
 
     static String saveDocument(IFileStorage storage, Upload upload) {

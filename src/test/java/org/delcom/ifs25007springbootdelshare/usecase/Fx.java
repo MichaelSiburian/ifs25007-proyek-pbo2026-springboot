@@ -59,6 +59,11 @@ public class Fx {
         }
 
         @Override
+        public java.util.Optional<org.delcom.ifs25007springbootdelshare.domain.port.StoredFile> read(String name) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
         public void delete(String publicPath) {
             deleted.add(publicPath);
         }

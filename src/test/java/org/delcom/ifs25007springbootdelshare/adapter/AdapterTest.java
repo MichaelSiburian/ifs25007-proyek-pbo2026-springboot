@@ -11,7 +11,8 @@ import org.delcom.ifs25007springbootdelshare.adapter.presenter.Formatters;
 import org.delcom.ifs25007springbootdelshare.adapter.qr.ZxingQrCodeGenerator;
 import org.delcom.ifs25007springbootdelshare.adapter.repository.jdbc.*;
 import org.delcom.ifs25007springbootdelshare.adapter.security.*;
-import org.delcom.ifs25007springbootdelshare.adapter.storage.LocalFileStorage;
+import org.delcom.ifs25007springbootdelshare.adapter.storage.DbFileStorage;
+import org.delcom.ifs25007springbootdelshare.domain.port.StoredFile;
 import org.delcom.ifs25007springbootdelshare.domain.exception.DomainException;
 import org.delcom.ifs25007springbootdelshare.domain.port.INeedAiService;
 import org.delcom.ifs25007springbootdelshare.domain.port.INeedAiService.*;
@@ -254,29 +255,42 @@ class AdapterTest {
 
     // ---------- storage ----------
     @Test
-    void localFileStorage(@TempDir Path dir) throws IOException {
-        LocalFileStorage s = new LocalFileStorage(dir.resolve("uploads"));
+    void dbFileStorage(@TempDir Path dir) throws IOException {
+        javax.sql.DataSource ds = Repos.dataSource();
+        new SchemaInitializer(ds).initialize();
+        DbFileStorage s = new DbFileStorage(new Jdbc(ds), Clock.fixed(Instant.parse("2026-12-16T03:00:00Z"), ZoneOffset.UTC));
+
         String p = s.store("Foto.PNG", new byte[] {1, 2});
         assertTrue(p.startsWith("/uploads/") && p.endsWith(".png"));
-        Path file = dir.resolve("uploads").resolve(p.substring("/uploads/".length()));
-        assertTrue(Files.exists(file));
+        String name = p.substring("/uploads/".length());
+        StoredFile saved = s.read(name).orElseThrow();
+        assertEquals("image/png", saved.contentType());
+        assertArrayEquals(new byte[] {1, 2}, saved.data());
         assertTrue(s.store("noext", new byte[] {1}).matches("/uploads/[0-9a-f-]{36}"));
         assertTrue(s.store(null, new byte[] {1}).matches("/uploads/[0-9a-f-]{36}"));
         assertTrue(s.store("a.toolongext", new byte[] {1}).matches("/uploads/[0-9a-f-]{36}"));
+        String unknown = s.store("a.xyz", new byte[] {1});
+        assertEquals("application/octet-stream",
+                s.read(unknown.substring("/uploads/".length())).orElseThrow().contentType());
+        assertEquals("text/plain; charset=UTF-8",
+                s.read(s.store("a.txt", new byte[] {1}).substring("/uploads/".length())).orElseThrow().contentType());
+
         s.delete(p);
-        assertFalse(Files.exists(file));
+        assertTrue(s.read(name).isEmpty());
         s.delete(p);
         s.delete(null);
         s.delete("/icons/x.png");
-        Files.writeString(dir.resolve("secret.txt"), "x");
-        s.delete("/uploads/../../secret.txt");
-        assertTrue(Files.exists(dir.resolve("secret.txt")));
-        Path blocker = dir.resolve("blocker");
-        Files.writeString(blocker, "x");
-        assertThrows(DomainException.class, () -> new LocalFileStorage(blocker.resolve("sub")).store("a.png", new byte[] {1}));
-        Files.createDirectories(dir.resolve("uploads/folder"));
-        Files.writeString(dir.resolve("uploads/folder/inner.txt"), "x");
-        assertThrows(DomainException.class, () -> s.delete("/uploads/folder"));
+
+        // impor folder unggahan lama
+        Path legacy = dir.resolve("old");
+        Files.createDirectories(legacy.resolve("subfolder"));
+        Files.write(legacy.resolve("11111111-aaaa.jpg"), new byte[] {9});
+        Files.write(legacy.resolve("bad name.png"), new byte[] {9});
+        assertEquals(1, s.importDirectory(legacy));
+        assertEquals(0, s.importDirectory(legacy));
+        assertEquals(0, s.importDirectory(dir.resolve("tidak-ada")));
+        assertEquals("image/jpeg", s.read("11111111-aaaa.jpg").orElseThrow().contentType());
+        assertTrue(s.read("bad name.png").isEmpty());
     }
 
     // ---------- pdf, qr, format ----------

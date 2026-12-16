@@ -19,7 +19,7 @@ class ConfigTest {
     private final AppConfig cfg = new AppConfig();
 
     @Test
-    void appConfigAssemblesWorkingBeans(@TempDir Path dir) {
+    void appConfigAssemblesWorkingBeans(@TempDir Path dir) throws Exception {
         DataSource ds = Repos.dataSource();
         Clock clock = cfg.clock();
         var jdbc = cfg.jdbc(ds);
@@ -37,12 +37,17 @@ class ConfigTest {
         var logs = cfg.contributionRepository(jdbc, schema);
         var aiRepo = cfg.aiSearchRepository(jdbc, schema);
         var hasher = cfg.passwordHasher();
-        var storage = cfg.fileStorage(dir.toString());
+        var storage = cfg.fileStorage(jdbc, schema, clock);
         var pdf = cfg.pdfWriter();
         assertNotNull(cfg.qrCodeGenerator());
         var notifier = cfg.notifier(notifications, clock);
         var auth = cfg.authUseCase(users, hasher, notifier, clock);
         assertNotNull(auth);
+        cfg.legacyUploadImporter(storage, "").run(null);
+        Path legacy = Files.createDirectories(dir.resolve("legacy"));
+        Files.writeString(legacy.resolve("lama.png"), "x");
+        cfg.legacyUploadImporter(storage, legacy.toString()).run(null);
+        assertTrue(storage.read("lama.png").isPresent());
         assertNotNull(cfg.profileUseCase(users, items, loans, ratings, hasher, storage));
         assertNotNull(cfg.itemUseCase(items, users, ratings, reactions, storage, notifier, clock));
         assertNotNull(cfg.moderationUseCase(items, loans, users, chats, notifier, clock));
