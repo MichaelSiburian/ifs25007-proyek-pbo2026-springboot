@@ -5,6 +5,7 @@ import org.delcom.ifs25007springbootdelshare.domain.repository.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 
 public class JdbcItemRepository extends AbstractJdbcRepository<Item> implements IItemRepository {
 
@@ -40,6 +41,11 @@ public class JdbcItemRepository extends AbstractJdbcRepository<Item> implements 
     @Override
     protected Item withId(Item i, Integer id) {
         return i.withId(id);
+    }
+
+    @Override
+    public Optional<Item> lockById(Integer id) {
+        return jdbc.queryOne(selectAll() + " WHERE id = ? FOR UPDATE", this::map, id);
     }
 
     @Override

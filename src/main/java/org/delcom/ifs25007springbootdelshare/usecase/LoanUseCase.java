@@ -24,6 +24,7 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 /** Siklus transaksi: ajukan, setujui/tolak, serah-terima QR, pengembalian, dan rating. */
 public class LoanUseCase {
@@ -78,7 +79,11 @@ public class LoanUseCase {
 
     /** Pemeriksaan awal sebelum membuka formulir pengajuan. */
     public Item checkRequestable(Integer borrowerId, Integer itemId) {
-        Item item = items.findById(itemId).filter(i -> !i.deleted())
+        return requestable(borrowerId, itemId, false);
+    }
+
+    private Item requestable(Integer borrowerId, Integer itemId, boolean lock) {
+        Item item = (lock ? items.lockById(itemId) : items.findById(itemId)).filter(i -> !i.deleted())
                 .orElseThrow(() -> new EntityNotFoundException("Barang ini sudah tidak tersedia."));
         required(!item.ownerId().equals(borrowerId), "Ini barang milikmu sendiri.");
         required(item.status() != ItemStatus.DIBERIKAN, "Barang ini sudah diberikan kepada orang lain.");
@@ -89,7 +94,11 @@ public class LoanUseCase {
     }
 
     public Loan request(Integer borrowerId, BorrowCommand c) {
-        Item item = checkRequestable(borrowerId, c.itemId());
+        return loans.atomically(() -> requestLocked(borrowerId, c));
+    }
+
+    private Loan requestLocked(Integer borrowerId, BorrowCommand c) {
+        Item item = requestable(borrowerId, c.itemId(), true);
         String nim = clean(c.nim());
         String phone = Validation.normalizePhone(c.whatsapp());
         required(Validation.filled(c.fullName(), nim, phone, c.start(), c.end()),
@@ -115,82 +124,89 @@ public class LoanUseCase {
     }
 
     public Loan cancel(Integer userId, Integer loanId) {
-        Loan loan = get(loanId);
-        if (!loan.borrowerId().equals(userId)) {
-            throw new AccessDeniedException("Hanya peminjam yang dapat membatalkan permintaan ini.");
-        }
-        required(loan.status() == LoanStatus.MENUNGGU_PERSETUJUAN || loan.status() == LoanStatus.DISETUJUI,
-                "Transaksi ini tidak dapat dibatalkan.");
-        Item item = item(loan);
-        releaseItem(item);
-        notifier.notify(loan.ownerId(), "Permintaan dibatalkan",
-                user(userId).firstName() + " membatalkan permintaan " + item.name() + ".", "❌");
-        return loans.save(loan.withStatus(LoanStatus.DIBATALKAN));
+        return underItemLock(loanId, loan -> {
+            if (!loan.borrowerId().equals(userId)) {
+                throw new AccessDeniedException("Hanya peminjam yang dapat membatalkan permintaan ini.");
+            }
+            required(loan.status() == LoanStatus.MENUNGGU_PERSETUJUAN || loan.status() == LoanStatus.DISETUJUI,
+                    "Transaksi ini tidak dapat dibatalkan.");
+            Item item = item(loan);
+            releaseItem(item);
+            notifier.notify(loan.ownerId(), "Permintaan dibatalkan",
+                    user(userId).firstName() + " membatalkan permintaan " + item.name() + ".", "❌");
+            return loans.save(loan.withStatus(LoanStatus.DIBATALKAN));
+        });
     }
 
     public Loan decide(Integer ownerId, Integer loanId, boolean approve) {
-        Loan loan = get(loanId);
-        if (!loan.ownerId().equals(ownerId)) {
-            throw new AccessDeniedException("Hanya pemilik barang yang dapat memutuskan permintaan ini.");
-        }
-        required(loan.status() == LoanStatus.MENUNGGU_PERSETUJUAN, "Permintaan ini sudah diproses.");
-        Item item = item(loan);
-        String ownerName = user(ownerId).firstName();
-        if (approve) {
-            rejectOthers(loan, item, " sudah disetujui untuk peminjam lain.", LoanStatus.MENUNGGU_PERSETUJUAN);
-            notifier.notify(loan.borrowerId(), "Permintaan disetujui", ownerName + " menyetujui permintaan "
-                    + item.name() + ". Tunjukkan QR saat serah-terima.", "✅");
-            return loans.save(loan.withStatus(LoanStatus.DISETUJUI));
-        }
-        releaseItem(item);
-        notifier.notify(loan.borrowerId(), "Permintaan ditolak",
-                ownerName + " menolak permintaan " + item.name() + ".", "❌");
-        return loans.save(loan.withStatus(LoanStatus.DITOLAK));
+        return underItemLock(loanId, loan -> {
+            if (!loan.ownerId().equals(ownerId)) {
+                throw new AccessDeniedException("Hanya pemilik barang yang dapat memutuskan permintaan ini.");
+            }
+            required(loan.status() == LoanStatus.MENUNGGU_PERSETUJUAN, "Permintaan ini sudah diproses.");
+            Item item = item(loan);
+            String ownerName = user(ownerId).firstName();
+            if (approve) {
+                required(loans.findByItemId(item.id()).stream().noneMatch(o -> !o.id().equals(loan.id())
+                        && (o.status() == LoanStatus.DISETUJUI || o.status() == LoanStatus.SEDANG_DIPINJAM)),
+                        "Barang ini sudah disetujui atau sedang dipinjam peminjam lain.");
+                rejectOthers(loan, item, " sudah disetujui untuk peminjam lain.", LoanStatus.MENUNGGU_PERSETUJUAN);
+                notifier.notify(loan.borrowerId(), "Permintaan disetujui", ownerName + " menyetujui permintaan "
+                        + item.name() + ". Tunjukkan QR saat serah-terima.", "✅");
+                return loans.save(loan.withStatus(LoanStatus.DISETUJUI));
+            }
+            releaseItem(item);
+            notifier.notify(loan.borrowerId(), "Permintaan ditolak",
+                    ownerName + " menolak permintaan " + item.name() + ".", "❌");
+            return loans.save(loan.withStatus(LoanStatus.DITOLAK));
+        });
     }
 
     /** Pemilik mengonfirmasi serah-terima atau pengembalian dengan kode QR dari peminjam. */
     public ScanResult confirm(Integer userId, Integer loanId, ScanMode mode, String scannedCode) {
-        Loan loan = get(loanId);
-        if (!loan.ownerId().equals(userId)) {
-            throw new AccessDeniedException("Hanya pemilik barang yang dapat memindai QR.");
-        }
-        Item item = item(loan);
-        required(!blank(scannedCode), "Pindai atau masukkan kode QR terlebih dahulu.");
-        String expected = mode == ScanMode.RETURN ? LoanCodes.returnCode(loan) : LoanCodes.itemCode(item);
-        required(LoanCodes.normalize(scannedCode).equals(LoanCodes.normalize(expected)),
-                "QR tidak cocok dengan transaksi ini.");
-        LoanStatus needed = mode == ScanMode.RETURN ? LoanStatus.SEDANG_DIPINJAM : LoanStatus.DISETUJUI;
-        required(loan.status() == needed, "Status transaksi tidak sesuai untuk pemindaian ini.");
-        User borrower = user(loan.borrowerId());
-        LocalDate today = LocalDate.now(clock);
-        LocalTime now = LocalTime.now(clock).withNano(0);
-        if (mode == ScanMode.RETURN) {
-            return finish(loan, item, borrower, today, now, false);
-        }
-        if (item.isGift()) {
-            rejectOthers(loan, item, " sudah diberikan kepada orang lain.", LoanStatus.MENUNGGU_PERSETUJUAN,
-                    LoanStatus.DISETUJUI);
-            return finish(loan.withPicked(loan.status(), now), item, borrower, today, now, true);
-        }
-        items.save(item.withStatus(ItemStatus.DIPINJAMKAN, LocalDateTime.now(clock)));
-        String due = loan.endDate() == null ? "batas waktu" : loan.endDate().toString();
-        notifier.notify(loan.borrowerId(), "Barang diterima",
-                item.name() + " telah diterima. Kembalikan sebelum " + due + ".", "✅");
-        notifier.notify(loan.ownerId(), "Serah-terima berhasil",
-                item.name() + " telah diserahkan kepada " + borrower.firstName() + ".", "✅");
-        return new ScanResult(loans.save(loan.withPicked(LoanStatus.SEDANG_DIPINJAM, now)), 0);
+        return underItemLock(loanId, loan -> {
+            if (!loan.ownerId().equals(userId)) {
+                throw new AccessDeniedException("Hanya pemilik barang yang dapat memindai QR.");
+            }
+            Item item = item(loan);
+            required(!blank(scannedCode), "Pindai atau masukkan kode QR terlebih dahulu.");
+            String expected = mode == ScanMode.RETURN ? LoanCodes.returnCode(loan) : LoanCodes.itemCode(item);
+            required(LoanCodes.normalize(scannedCode).equals(LoanCodes.normalize(expected)),
+                    "QR tidak cocok dengan transaksi ini.");
+            LoanStatus needed = mode == ScanMode.RETURN ? LoanStatus.SEDANG_DIPINJAM : LoanStatus.DISETUJUI;
+            required(loan.status() == needed, "Status transaksi tidak sesuai untuk pemindaian ini.");
+            User borrower = user(loan.borrowerId());
+            LocalDate today = LocalDate.now(clock);
+            LocalTime now = LocalTime.now(clock).withNano(0);
+            if (mode == ScanMode.RETURN) {
+                return finish(loan, item, borrower, today, now, false);
+            }
+            if (item.isGift()) {
+                rejectOthers(loan, item, " sudah diberikan kepada orang lain.", LoanStatus.MENUNGGU_PERSETUJUAN,
+                        LoanStatus.DISETUJUI);
+                return finish(loan.withPicked(loan.status(), now), item, borrower, today, now, true);
+            }
+            items.save(item.withStatus(ItemStatus.DIPINJAMKAN, LocalDateTime.now(clock)));
+            String due = loan.endDate() == null ? "batas waktu" : loan.endDate().toString();
+            notifier.notify(loan.borrowerId(), "Barang diterima",
+                    item.name() + " telah diterima. Kembalikan sebelum " + due + ".", "✅");
+            notifier.notify(loan.ownerId(), "Serah-terima berhasil",
+                    item.name() + " telah diserahkan kepada " + borrower.firstName() + ".", "✅");
+            return new ScanResult(loans.save(loan.withPicked(LoanStatus.SEDANG_DIPINJAM, now)), 0);
+        });
     }
 
     public Rating rate(Integer userId, Integer loanId, int stars) {
-        Loan loan = get(loanId);
-        required(loan.status() == LoanStatus.SELESAI && loan.borrowerId().equals(userId)
-                && ratings.findByLoanId(loanId).isEmpty(), "Rating tidak tersedia untuk transaksi ini.");
-        required(stars >= 1 && stars <= 5, "Rating harus 1 sampai 5.");
-        Item item = item(loan);
-        Rating saved = ratings.save(new Rating(null, item.id(), loanId, userId, stars, LocalDateTime.now(clock)));
-        notifier.notify(loan.ownerId(), "Rating baru", item.name() + " mendapat rating " + "★".repeat(stars) + ".",
-                "⭐");
-        return saved;
+        return underItemLock(loanId, loan -> {
+            required(loan.status() == LoanStatus.SELESAI && loan.borrowerId().equals(userId)
+                    && ratings.findByLoanId(loanId).isEmpty(), "Rating tidak tersedia untuk transaksi ini.");
+            required(stars >= 1 && stars <= 5, "Rating harus 1 sampai 5.");
+            Item item = item(loan);
+            Rating saved = ratings.save(new Rating(null, item.id(), loanId, userId, stars, LocalDateTime.now(clock)));
+            notifier.notify(loan.ownerId(), "Rating baru", item.name() + " mendapat rating " + "★".repeat(stars) + ".",
+                    "⭐");
+            return saved;
+        });
     }
 
     public List<LoanView> activity(Integer userId, Scope scope, Category category) {
@@ -252,6 +268,19 @@ public class LoanUseCase {
             return null;
         }
         return (int) ChronoUnit.DAYS.between(LocalDate.now(clock), loan.endDate());
+    }
+
+    /**
+     * Menjalankan {@code action} dalam satu transaksi dengan baris barang terkunci, lalu membaca ulang transaksi
+     * pinjam setelah kunci didapat. Dengan begitu dua proses pada barang yang sama (misalnya dua pemilik menyetujui
+     * dua peminjam, atau QR dipindai dua kali) berjalan bergantian dan yang kedua melihat hasil yang pertama.
+     */
+    private <T> T underItemLock(Integer loanId, Function<Loan, T> action) {
+        Integer itemId = get(loanId).itemId();
+        return loans.atomically(() -> {
+            items.lockById(itemId);
+            return action.apply(get(loanId));
+        });
     }
 
     private ScanResult finish(Loan loan, Item item, User borrower, LocalDate today, LocalTime now, boolean gift) {

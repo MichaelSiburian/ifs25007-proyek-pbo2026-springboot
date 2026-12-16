@@ -5,6 +5,7 @@ import org.delcom.ifs25007springbootdelshare.domain.repository.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.function.Supplier;
 
 public class JdbcLoanRepository extends AbstractJdbcRepository<Loan> implements ILoanRepository {
 
@@ -50,5 +51,10 @@ public class JdbcLoanRepository extends AbstractJdbcRepository<Loan> implements 
     @Override
     public List<Loan> findByItemId(Integer itemId) {
         return jdbc.query(selectAll() + " WHERE item_id = ? ORDER BY id", this::map, itemId);
+    }
+
+    @Override
+    public <T> T atomically(Supplier<T> work) {
+        return jdbc.inTransaction(work);
     }
 }
