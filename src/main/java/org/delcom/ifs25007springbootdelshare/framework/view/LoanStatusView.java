@@ -8,7 +8,6 @@ import org.delcom.ifs25007springbootdelshare.domain.exception.DomainException;
 import org.delcom.ifs25007springbootdelshare.domain.port.IQrCodeGenerator;
 import org.delcom.ifs25007springbootdelshare.framework.auth.AuthSession;
 import org.delcom.ifs25007springbootdelshare.usecase.ConditionUseCase;
-import org.delcom.ifs25007springbootdelshare.usecase.LoanCodes;
 import org.delcom.ifs25007springbootdelshare.usecase.LoanUseCase;
 import org.delcom.ifs25007springbootdelshare.usecase.LoanUseCase.LoanView;
 import org.delcom.ifs25007springbootdelshare.usecase.LoanUseCase.ScanMode;
@@ -66,21 +65,19 @@ public class LoanStatusView extends HtmlPage implements HasUrlParameter<Integer>
         LoanView v = loans.detail(session.user().id(), loanId);
         Loan l = v.loan();
         switch (mode) {
-            case "scan" -> render(Tpl2.scan(v, scanMode, scanMode == ScanMode.RETURN ? LoanCodes.returnCode(l)
-                    : LoanCodes.itemCode(v.item()), demoScan));
+            case "scan" -> render(Tpl2.scan(v, scanMode, scanMode == ScanMode.RETURN ? l.returnCode()
+                    : l.pickupCode(), demoScan));
             case "cond" -> {
                 clearUploads("cp:");
                 render(Tpl2.cond(v, phase, conditions.find(l.id(), phase)));
             }
             default -> {
-                byte[] png = null;
                 boolean borrower = l.borrowerId().equals(session.user().id());
-                if (borrower && l.status() == LoanStatus.DISETUJUI) {
-                    png = qr.png(LoanCodes.pickupPayload(l, v.item()), 480);
-                } else if (borrower && l.status() == LoanStatus.SEDANG_DIPINJAM) {
-                    png = qr.png(LoanCodes.returnPayload(l), 480);
-                }
-                render(Tpl2.loan(v, session.user(), loans.daysLeft(l), png, justPicked));
+                boolean needsQr = borrower && (l.status() == LoanStatus.DISETUJUI || l.status() == LoanStatus.SEDANG_DIPINJAM);
+                var ticket = needsQr ? loans.ticket(session.user().id(), loanId)
+                        : java.util.Optional.<LoanUseCase.QrTicket>empty();
+                byte[] png = ticket.map(t -> qr.png(t.payload(), 480)).orElse(null);
+                render(Tpl2.loan(v, session.user(), loans.daysLeft(l), png, ticket.map(LoanUseCase.QrTicket::code).orElse(null), justPicked));
             }
         }
     }

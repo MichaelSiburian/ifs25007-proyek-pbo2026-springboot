@@ -109,13 +109,13 @@ class LoanFlowTest {
         Item i = lend();
         Loan l = fx.loanUc.request(fx.borrower.id(), fx.borrowCmd(i));
         fx.loanUc.decide(fx.owner.id(), l.id(), true);
-        String code = LoanCodes.itemCode(i);
+        String code = QrCodes.of(fx, l);
         thrown(AccessDeniedException.class, () -> fx.loanUc.confirm(fx.borrower.id(), l.id(), ScanMode.PICKUP, code));
         msg("Pindai atau masukkan kode QR terlebih dahulu.", () -> fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, " "));
         msg("QR tidak cocok dengan transaksi ini.", () -> fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, "#SALAH"));
-        msg("Status transaksi tidak sesuai untuk pemindaian ini.", () -> fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, LoanCodes.returnCode(l)));
+        msg("Status transaksi tidak sesuai untuk pemindaian ini.", () -> fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, QrCodes.of(fx, l)));
 
-        ScanResult pick = fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, LoanCodes.pickupPayload(l, i));
+        ScanResult pick = fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, QrCodes.of(fx, l));
         assertEquals(LoanStatus.SEDANG_DIPINJAM, pick.loan().status());
         assertEquals(ItemStatus.DIPINJAMKAN, fx.items.findById(i.id()).orElseThrow().status());
         assertNotNull(pick.loan().pickedTime());
@@ -129,8 +129,8 @@ class LoanFlowTest {
         Item i = lend();
         Loan l = fx.loanUc.request(fx.borrower.id(), fx.borrowCmd(i));
         fx.loanUc.decide(fx.owner.id(), l.id(), true);
-        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, LoanCodes.itemCode(i));
-        ScanResult back = fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, "#ds-" + String.format("%04d", l.id()) + "-ret");
+        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, QrCodes.of(fx, l));
+        ScanResult back = fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, QrCodes.of(fx, l).toLowerCase());
         assertEquals(LoanStatus.SELESAI, back.loan().status());
         assertFalse(back.loan().late());
         assertEquals(10, back.points());
@@ -150,10 +150,10 @@ class LoanFlowTest {
         Item j = lend();
         Loan l2 = fx.loanUc.request(fx.other.id(), fx.borrowCmd(j));
         fx.loanUc.decide(fx.owner.id(), l2.id(), true);
-        fx.loanUc.confirm(fx.owner.id(), l2.id(), ScanMode.PICKUP, LoanCodes.itemCode(j));
+        fx.loanUc.confirm(fx.owner.id(), l2.id(), ScanMode.PICKUP, QrCodes.of(fx, l2));
         fx.clock.advance(Duration.ofDays(5));
         assertEquals(-3, fx.loanUc.daysLeft(fx.loans.findById(l2.id()).orElseThrow()));
-        ScanResult late = fx.loanUc.confirm(fx.owner.id(), l2.id(), ScanMode.RETURN, LoanCodes.returnCode(l2));
+        ScanResult late = fx.loanUc.confirm(fx.owner.id(), l2.id(), ScanMode.RETURN, QrCodes.of(fx, l2));
         assertTrue(late.loan().late());
         assertFalse(fx.loanUc.detail(fx.other.id(), l2.id()).ratedByBorrower());
         thrown(EntityNotFoundException.class, () -> fx.loanUc.rate(fx.other.id(), 999, 3));
@@ -166,7 +166,7 @@ class LoanFlowTest {
         Loan b = fx.loanUc.request(fx.other.id(), fx.borrowCmd(gift));
         fx.loanUc.decide(fx.owner.id(), a.id(), true);
         fx.loans.save(fx.loans.findById(b.id()).orElseThrow().withStatus(LoanStatus.DISETUJUI));
-        ScanResult r = fx.loanUc.confirm(fx.owner.id(), a.id(), ScanMode.PICKUP, LoanCodes.itemCode(gift));
+        ScanResult r = fx.loanUc.confirm(fx.owner.id(), a.id(), ScanMode.PICKUP, QrCodes.of(fx, a));
         assertEquals(LoanStatus.SELESAI, r.loan().status());
         assertEquals(0, r.points());
         assertFalse(r.loan().late());
@@ -181,11 +181,11 @@ class LoanFlowTest {
         Item i = lend();
         Loan l = fx.loans.save(new Loan(null, i.id(), fx.borrower.id(), fx.owner.id(), today, LoanStatus.DISETUJUI, null, null,
                 null, null, null, false, null, false, false, false, java.time.LocalDateTime.now(fx.clock)));
-        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, LoanCodes.itemCode(i));
+        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, QrCodes.of(fx, l));
         assertTrue(fx.notes(fx.borrower).get(0).text().contains("batas waktu"));
         assertNull(fx.loanUc.daysLeft(fx.loans.findById(l.id()).orElseThrow()));
         fx.clock.advance(Duration.ofDays(1));
-        ScanResult back = fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, LoanCodes.returnCode(l));
+        ScanResult back = fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, QrCodes.of(fx, l));
         assertFalse(back.loan().late());
     }
 
@@ -195,8 +195,8 @@ class LoanFlowTest {
         for (int n = 0; n < 4; n++) {
             Loan l = fx.loanUc.request(fx.borrower.id(), fx.borrowCmd(gift));
             fx.loanUc.decide(fx.owner.id(), l.id(), true);
-            fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, LoanCodes.itemCode(gift));
-            fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, LoanCodes.returnCode(l));
+            fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, QrCodes.of(fx, l));
+            fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, QrCodes.of(fx, l));
             fx.clock.advance(Duration.ofDays(1));
         }
         assertFalse(fx.notes(fx.owner).get(0).text().contains("poin"));
@@ -211,10 +211,10 @@ class LoanFlowTest {
         assertEquals(1, pending.pending());
         assertEquals(l.id(), pending.pendingFirst().loan().id());
         fx.loanUc.decide(fx.owner.id(), l.id(), true);
-        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, LoanCodes.itemCode(i));
+        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.PICKUP, QrCodes.of(fx, l));
         assertEquals(l.id(), fx.loanUc.ownedItems(fx.owner.id(), null).get(0).current().loan().id());
         assertEquals(0, fx.loanUc.activity(fx.owner.id(), Scope.DONE, null).size());
-        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, LoanCodes.returnCode(l));
+        fx.loanUc.confirm(fx.owner.id(), l.id(), ScanMode.RETURN, QrCodes.of(fx, l));
         var done = fx.loanUc.ownedItems(fx.owner.id(), null).get(0);
         assertEquals(1, done.completed());
         assertEquals(10, done.points());
@@ -252,13 +252,17 @@ class LoanFlowTest {
     @Test
     void codes() {
         Item i = lend();
-        Loan l = fx.loan(i, fx.borrower, LoanStatus.DISETUJUI, 0, 1);
-        assertEquals("#DS-0001-RET", LoanCodes.returnCode(l));
-        assertEquals("DELSHARE|RET|1|#DS-0001-RET", LoanCodes.returnPayload(l));
-        assertEquals("DELSHARE|PICK|1|#DEL-1532001-99EX", LoanCodes.pickupPayload(l, i));
-        assertEquals("DEL-1532001-99EX", LoanCodes.normalize(" #del-1532001-99ex "));
+        Loan l = fx.loan(i, fx.borrower, LoanStatus.DISETUJUI, 0, 1).withPickupCode("ABCDEFGHJK").withReturnCode("QRSTUVWXYZ");
+        assertEquals("DEL-000001", LoanCodes.itemCode(i));
+        assertEquals("DELSHARE|PICK|1|ABCDEFGHJK", LoanCodes.pickupPayload(l));
+        assertEquals("DELSHARE|RET|1|QRSTUVWXYZ", LoanCodes.returnPayload(l));
+        assertEquals("ABCDE-FGHJK", LoanCodes.pretty("ABCDEFGHJK"));
+        assertEquals("ABCDEFGHJK", LoanCodes.normalize(" abcde-fghjk "));
         assertEquals("", LoanCodes.normalize(null));
         assertEquals("X", LoanCodes.normalize("a|b|x"));
+        assertTrue(LoanCodes.matches("DELSHARE|PICK|1|abcde-fghjk", "ABCDEFGHJK"));
+        assertFalse(LoanCodes.matches("ABCDEFGHJX", "ABCDEFGHJK"));
+        assertFalse(LoanCodes.matches("ABCDEFGHJK", null));
     }
 
     @Test

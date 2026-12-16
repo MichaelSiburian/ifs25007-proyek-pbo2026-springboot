@@ -12,7 +12,7 @@ public class JdbcLoanRepository extends AbstractJdbcRepository<Loan> implements 
     public JdbcLoanRepository(Jdbc jdbc) {
         super(jdbc, "loans", "item_id", "borrower_id", "owner_id", "request_date", "status", "start_date",
                 "end_date", "picked_time", "returned_date", "returned_time", "is_late", "suspended_from",
-                "reminded_before", "reminded_due", "reminded_late", "created_at");
+                "reminded_before", "reminded_due", "reminded_late", "created_at", "pickup_code", "return_code");
     }
 
     @Override
@@ -22,14 +22,15 @@ public class JdbcLoanRepository extends AbstractJdbcRepository<Loan> implements 
                 Cols.date(rs, "start_date"), Cols.date(rs, "end_date"), Cols.time(rs, "picked_time"),
                 Cols.date(rs, "returned_date"), Cols.time(rs, "returned_time"), rs.getBoolean("is_late"),
                 Cols.enumOf(rs, "suspended_from", LoanStatus.class), rs.getBoolean("reminded_before"),
-                rs.getBoolean("reminded_due"), rs.getBoolean("reminded_late"), Cols.dateTime(rs, "created_at"));
+                rs.getBoolean("reminded_due"), rs.getBoolean("reminded_late"), Cols.dateTime(rs, "created_at"),
+                rs.getString("pickup_code"), rs.getString("return_code"));
     }
 
     @Override
     protected Object[] values(Loan l) {
         return new Object[] {l.itemId(), l.borrowerId(), l.ownerId(), l.requestDate(), l.status(), l.startDate(),
             l.endDate(), l.pickedTime(), l.returnedDate(), l.returnedTime(), l.late(), l.suspendedFrom(),
-            l.remindedBefore(), l.remindedDue(), l.remindedLate(), l.createdAt()};
+            l.remindedBefore(), l.remindedDue(), l.remindedLate(), l.createdAt(), l.pickupCode(), l.returnCode()};
     }
 
     @Override

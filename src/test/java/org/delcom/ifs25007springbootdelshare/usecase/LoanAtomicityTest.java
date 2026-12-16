@@ -47,7 +47,7 @@ class LoanAtomicityTest {
         String refused = "Barang ini sudah disetujui atau sedang dipinjam peminjam lain.";
         msg(refused, () -> fx.loanUc.decide(fx.owner.id(), second.id(), true));
 
-        fx.loanUc.confirm(fx.owner.id(), first.id(), ScanMode.PICKUP, LoanCodes.itemCode(item));
+        fx.loanUc.confirm(fx.owner.id(), first.id(), ScanMode.PICKUP, QrCodes.of(fx, first));
         msg(refused, () -> fx.loanUc.decide(fx.owner.id(), second.id(), true));
         assertEquals(LoanStatus.MENUNGGU_PERSETUJUAN, fx.loans.findById(second.id()).orElseThrow().status());
     }
@@ -78,7 +78,7 @@ class LoanAtomicityTest {
     }
 
     // ---------- dua proses bersamaan pada database sungguhan (H2) ----------
-    private static final class Db {
+    static final class Db {
         final Fx fx = new Fx();
         final Repos r = Repos.jdbc();
         final LoanUseCase uc;
@@ -170,14 +170,14 @@ class LoanAtomicityTest {
         Item item = db.item("Laptop");
         Loan loan = db.uc.request(db.a.id(), db.cmd(item));
         db.uc.decide(db.owner.id(), loan.id(), true);
-        String code = LoanCodes.itemCode(item);
+        String code = db.uc.ticket(db.a.id(), loan.id()).orElseThrow().payload();
 
         int[] pickup = race(() -> db.uc.confirm(db.owner.id(), loan.id(), ScanMode.PICKUP, code),
                 () -> db.uc.confirm(db.owner.id(), loan.id(), ScanMode.PICKUP, code));
         assertArrayEquals(new int[] {1, 1}, pickup);
         assertEquals(ItemStatus.DIPINJAMKAN, db.r.items().findById(item.id()).orElseThrow().status());
 
-        String back = LoanCodes.returnCode(loan);
+        String back = db.uc.ticket(db.a.id(), loan.id()).orElseThrow().payload();
         int[] giveBack = race(() -> db.uc.confirm(db.owner.id(), loan.id(), ScanMode.RETURN, back),
                 () -> db.uc.confirm(db.owner.id(), loan.id(), ScanMode.RETURN, back));
         assertArrayEquals(new int[] {1, 1}, giveBack);

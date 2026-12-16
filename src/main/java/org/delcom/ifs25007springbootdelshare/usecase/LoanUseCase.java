@@ -24,6 +24,7 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /** Siklus transaksi: ajukan, setujui/tolak, serah-terima QR, pengembalian, dan rating. */
@@ -170,11 +171,10 @@ public class LoanUseCase {
             }
             Item item = item(loan);
             required(!blank(scannedCode), "Pindai atau masukkan kode QR terlebih dahulu.");
-            String expected = mode == ScanMode.RETURN ? LoanCodes.returnCode(loan) : LoanCodes.itemCode(item);
-            required(LoanCodes.normalize(scannedCode).equals(LoanCodes.normalize(expected)),
-                    "QR tidak cocok dengan transaksi ini.");
             LoanStatus needed = mode == ScanMode.RETURN ? LoanStatus.SEDANG_DIPINJAM : LoanStatus.DISETUJUI;
             required(loan.status() == needed, "Status transaksi tidak sesuai untuk pemindaian ini.");
+            String expected = mode == ScanMode.RETURN ? loan.returnCode() : loan.pickupCode();
+            required(LoanCodes.matches(scannedCode, expected), "QR tidak cocok dengan transaksi ini.");
             User borrower = user(loan.borrowerId());
             LocalDate today = LocalDate.now(clock);
             LocalTime now = LocalTime.now(clock).withNano(0);
@@ -193,6 +193,31 @@ public class LoanUseCase {
             notifier.notify(loan.ownerId(), "Serah-terima berhasil",
                     item.name() + " telah diserahkan kepada " + borrower.firstName() + ".", "✅");
             return new ScanResult(loans.save(loan.withPicked(LoanStatus.SEDANG_DIPINJAM, now)), 0);
+        });
+    }
+
+    /** QR yang ditunjukkan peminjam: isi untuk digambar dan kode untuk diketik bila kamera pemilik bermasalah. */
+    public record QrTicket(String payload, String code) {}
+
+    /**
+     * QR serah-terima (setelah disetujui) atau pengembalian (saat dipinjam) milik peminjam. Kode rahasianya dibuat
+     * acak saat pertama kali diminta dan tetap sama sesudahnya, sehingga setiap pinjaman punya QR sendiri.
+     * Kosong bila yang meminta bukan peminjam atau status pinjaman tidak memerlukan QR.
+     */
+    public Optional<QrTicket> ticket(Integer userId, Integer loanId) {
+        return underItemLock(loanId, loan -> {
+            boolean returning = loan.status() == LoanStatus.SEDANG_DIPINJAM;
+            if (!loan.borrowerId().equals(userId) || !(returning || loan.status() == LoanStatus.DISETUJUI)) {
+                return Optional.empty();
+            }
+            Loan ready = loan;
+            if ((returning ? loan.returnCode() : loan.pickupCode()) == null) {
+                String fresh = LoanCodes.newCode();
+                ready = loans.save(returning ? loan.withReturnCode(fresh) : loan.withPickupCode(fresh));
+            }
+            return Optional.of(returning
+                    ? new QrTicket(LoanCodes.returnPayload(ready), LoanCodes.pretty(ready.returnCode()))
+                    : new QrTicket(LoanCodes.pickupPayload(ready), LoanCodes.pretty(ready.pickupCode())));
         });
     }
 

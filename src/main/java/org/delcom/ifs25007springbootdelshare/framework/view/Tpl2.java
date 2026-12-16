@@ -115,6 +115,13 @@ final class Tpl2 {
         return l.startDate() == null ? "" : Formatters.date(l.startDate()) + " – " + Formatters.date(l.endDate());
     }
 
+    /** Kode QR untuk diketik pemilik bila kameranya bermasalah; hanya tampil di layar peminjam. */
+    private static String codeLine(String code) {
+        return code == null ? "" : "<div style=\"font-weight:700;margin-top:14px;font-size:18px;letter-spacing:2px\">Kode: "
+                + esc(code) + "</div><div class=\"sm\" style=\"max-width:340px;margin:4px auto 0\">Bila kamera pemilik"
+                + " tidak bisa memindai, bacakan kode ini kepadanya.</div>";
+    }
+
     private static String activityBtn(String cls) {
         return "<button class=\"btn " + cls + "\"" + go("activity") + ">Lihat aktivitas</button>";
     }
@@ -132,7 +139,7 @@ final class Tpl2 {
      * Halaman utama transaksi. Tampilan mengikuti status: menunggu/disetujui = R.status, sedang dipinjam
      * (peminjam) = R.ret, selesai atau baru diserahkan = R.done.
      */
-    static String loan(LoanView v, User me, Integer daysLeft, byte[] qrPng, boolean justPicked) {
+    static String loan(LoanView v, User me, Integer daysLeft, byte[] qrPng, String qrCode, boolean justPicked) {
         Loan l = v.loan();
         Item i = v.item();
         boolean owner = l.ownerId().equals(me.id());
@@ -142,7 +149,7 @@ final class Tpl2 {
             return done(v, owner, borrower, justPicked && st != LoanStatus.SELESAI);
         }
         if (st == LoanStatus.SEDANG_DIPINJAM) {
-            return borrower ? giveBack(v, daysLeft, qrPng) : ownerWaitingReturn(v, daysLeft);
+            return borrower ? giveBack(v, daysLeft, qrPng, qrCode) : ownerWaitingReturn(v, daysLeft);
         }
         boolean waiting = st == LoanStatus.MENUNGGU_PERSETUJUAN;
         boolean approved = st == LoanStatus.DISETUJUI;
@@ -168,7 +175,8 @@ final class Tpl2 {
         } else if (approved) {
             if (borrower) {
                 b.append("<div style=\"margin:24px 0 10px;font-weight:500\">Tunjukkan QR Code ini kepada Pemilik barang</div>")
-                        .append(qr(qrPng, 210));
+                        .append(qr(qrPng, 210))
+                        .append(codeLine(qrCode));
             } else {
                 b.append("<div style=\"margin:24px 0 10px;font-weight:500\">QR Code ditampilkan di layar peminjam."
                         + " Pindai saat menyerahkan barang.</div>");
@@ -194,12 +202,11 @@ final class Tpl2 {
     }
 
     /** R.ret: QR pengembalian di layar peminjam. */
-    private static String giveBack(LoanView v, Integer daysLeft, byte[] qrPng) {
+    private static String giveBack(LoanView v, Integer daysLeft, byte[] qrPng, String qrCode) {
         Loan l = v.loan();
         return hd("Kembalikan barang", "") + card("<div class=\"sm\">" + esc(v.item().name()) + " · " + period(l)
                 + (daysLeft == null ? "" : " " + Tpl.ltm(daysLeft)) + "</div><div style=\"margin-top:10px\">"
-                + qr(qrPng, 220) + "</div><div style=\"font-weight:700;margin-top:16px;font-size:17px\">Kode: "
-                + LoanCodes.returnCode(l) + "</div><div class=\"sm\" style=\"margin:16px 0;font-size:13px\">Pemilik akan"
+                + qr(qrPng, 220) + "</div>" + codeLine(qrCode) + "<div class=\"sm\" style=\"margin:16px 0;font-size:13px\">Pemilik akan"
                 + " memindai QR ini untuk mengonfirmasi bahwa barang sudah kembali ke tangannya.</div>"
                 + "<div style=\"display:inline-block;background:#fdf03a;color:#111;padding:6px 12px;font-weight:600\">"
                 + "Menunggu pemilik memindai</div><div style=\"margin-top:18px\">"
@@ -279,26 +286,30 @@ final class Tpl2 {
     }
 
     /** R.scan: pemindai pemilik; kode bisa diketik atau diisi simulasi pada mode demo. */
-    static String scan(LoanView v, ScanMode mode, String expected, boolean demo) {
-        Loan l = v.loan();
+    static String scan(LoanView v, ScanMode mode, String demoCode, boolean demo) {
         Item i = v.item();
         boolean ret = mode == ScanMode.RETURN;
         return hd(ret ? "Scan pengembalian" : "Scan pengambilan", "") + card("<b style=\"font-size:16px\">Arahkan kamera"
-                + " ke QR Code dari peminjam</b><div style=\"width:240px;height:240px;background:#333;margin:18px auto;"
-                + "position:relative;overflow:hidden;border-radius:6px\"><svg width=\"240\" height=\"240\" style=\"position:"
+                + " ke QR Code dari peminjam</b><div data-scan-wrap><div style=\"width:260px;height:260px;background:#333;"
+                + "margin:18px auto 10px;position:relative;overflow:hidden;border-radius:6px\"><video data-scan-video"
+                + " playsinline muted style=\"position:absolute;inset:0;width:100%;height:100%;object-fit:cover;"
+                + "display:none\"></video><svg width=\"260\" height=\"260\" viewBox=\"0 0 240 240\" style=\"position:"
                 + "absolute;inset:0\"><g fill=\"none\" stroke=\"#4F725D\" stroke-width=\"4\" stroke-linecap=\"round\"><path"
                 + " d=\"M8 40V12a4 4 0 014-4h28M200 8h28a4 4 0 014 4v28M8 200v28a4 4 0 004 4h28M200 232h28a4 4 0 004-4v-28\"/>"
                 + "</g></svg><i style=\"position:absolute;left:26px;right:26px;height:3px;background:#4F725D;animation:sc"
-                + " 2.4s ease-in-out infinite\"></i></div>"
+                + " 2.4s ease-in-out infinite\"></i></div><div class=\"sm\" data-scan-status style=\"min-height:20px\">"
+                + "Tekan tombol di bawah untuk menyalakan kamera.</div><button class=\"btn bo\" data-scan-start"
+                + " style=\"margin-top:8px\">Nyalakan kamera</button>"
                 + itemRow(i, (ret ? "Pengembalian" : "Serah-terima") + " · " + esc(v.borrower().name()) + " → "
                         + esc(v.owner().name()))
-                + "<div class=\"sm\" style=\"margin:12px 0\">QR yang dipindai harus cocok dengan pinjaman ini.</div>"
+                + "<div class=\"sm\" style=\"margin:12px 0\">QR yang dipindai harus cocok dengan pinjaman ini. Kamera tidak"
+                + " jalan? Ketik kode yang tertera di layar peminjam.</div>"
                 + "<div data-scope><div class=\"row\"><input class=\"in\" name=\"code\" data-enter=\"confirm\""
-                + " data-arg=\"" + mode.name() + "\" placeholder=\"Kode QR (contoh: " + esc(expected) + ")\">"
-                + (demo ? "<button class=\"btn bo\" data-fill=\"code\" data-val=\"" + esc(expected)
+                + " data-arg=\"" + mode.name() + "\" placeholder=\"Kode QR (contoh: K7QWM-4TX2E)\" autocomplete=\"off\">"
+                + (demo && demoCode != null ? "<button class=\"btn bo\" data-fill=\"code\" data-val=\"" + esc(demoCode)
                         + "\">Pindai (simulasi)</button>" : "")
                 + "</div><div class=\"er\" id=\"ser\"></div><button class=\"btn bb\" style=\"margin-top:12px;line-height:1.2\""
-                + act("confirm", mode.name()) + ">Konfirmasi barang " + (ret ? "kembali" : "diterima") + "</button></div>"
+                + act("confirm", mode.name()) + ">Konfirmasi barang " + (ret ? "kembali" : "diterima") + "</button></div></div>"
                 + "<div style=\"margin-top:14px\"><a" + act("main", "") + " style=\"cursor:pointer\">Batal</a></div>");
     }
 

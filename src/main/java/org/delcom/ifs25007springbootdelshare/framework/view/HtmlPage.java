@@ -93,6 +93,78 @@ abstract class HtmlPage extends Div {
               };
               f.click();
             };
+            const loadScript = (src) => new Promise((res, rej) => {
+              const sc = document.createElement('script');
+              sc.src = src; sc.onload = res; sc.onerror = rej;
+              document.head.appendChild(sc);
+            });
+            const stopScan = () => {
+              const cur = el.__scan;
+              el.__scan = null;
+              if (cur) {
+                cur.running = false;
+                cur.stream.getTracks().forEach((t) => t.stop());
+              }
+            };
+            const startScan = async (btn) => {
+              const wrap = btn.closest('[data-scan-wrap]');
+              const video = wrap.querySelector('[data-scan-video]');
+              const status = wrap.querySelector('[data-scan-status]');
+              const input = wrap.querySelector('input[name=code]');
+              const say = (m) => { status.textContent = m; };
+              stopScan();
+              if (!window.isSecureContext) { say('Kamera hanya bisa dipakai lewat HTTPS atau localhost. Ketik kodenya di bawah.'); return; }
+              if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('Browser ini tidak mendukung kamera. Ketik kodenya di bawah.'); return; }
+              let stream;
+              try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+              } catch (err) { say('Kamera tidak diizinkan atau tidak ditemukan. Ketik kodenya di bawah.'); return; }
+              const cur = { running: true, stream: stream };
+              el.__scan = cur;
+              video.srcObject = stream;
+              video.style.display = 'block';
+              try { await video.play(); } catch (err) { /* diputar otomatis oleh browser */ }
+              let detector = null;
+              if ('BarcodeDetector' in window) {
+                try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (err) { detector = null; }
+              }
+              if (!detector && !window.jsQR) {
+                try { await loadScript('/js/jsQR.js'); } catch (err) { stopScan(); say('Pemindai gagal dimuat. Ketik kodenya di bawah.'); return; }
+              }
+              say('Arahkan kamera ke QR Code peminjam...');
+              const canvas = document.createElement('canvas');
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              const tick = async () => {
+                if (!cur.running) { return; }
+                if (!document.body.contains(video)) { stopScan(); return; }
+                if (video.readyState >= 2 && video.videoWidth > 0) {
+                  const k = Math.min(1, 640 / video.videoWidth);
+                  canvas.width = Math.round(video.videoWidth * k);
+                  canvas.height = Math.round(video.videoHeight * k);
+                  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                  let text = null;
+                  try {
+                    if (detector) {
+                      const found = await detector.detect(canvas);
+                      if (found.length > 0) { text = found[0].rawValue; }
+                    } else {
+                      const px = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                      const r = window.jsQR(px.data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
+                      if (r) { text = r.data; }
+                    }
+                  } catch (err) { text = null; }
+                  if (text) {
+                    stopScan();
+                    say('QR terbaca, memeriksa...');
+                    input.value = text;
+                    send('confirm', input.dataset.arg, input);
+                    return;
+                  }
+                }
+                setTimeout(() => requestAnimationFrame(tick), 120);
+              };
+              tick();
+            };
             el.addEventListener('click', (e) => {
               const tg = e.target.closest('[data-toggle]');
               if (tg && el.contains(tg)) {
@@ -114,6 +186,8 @@ abstract class HtmlPage extends Div {
                   if (c.dataset.clsOn) { c.className = c === pv ? c.dataset.clsOn : c.dataset.clsOff; }
                 });
               }
+              const sb = e.target.closest('[data-scan-start]');
+              if (sb && el.contains(sb)) { e.preventDefault(); startScan(sb); return; }
               const fl = e.target.closest('[data-fill]');
               if (fl && el.contains(fl)) {
                 const inp = el.querySelector('input[name="' + fl.dataset.fill + '"]');

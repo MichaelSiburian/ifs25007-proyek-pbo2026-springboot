@@ -82,7 +82,7 @@ class ItemModerationTest {
     void detailAndVisibility() {
         Item i = fx.item(fx.owner, "Kalkulator", ShareMethod.DIPINJAMKAN);
         var d = fx.itemUc.detail(fx.borrower.id(), i.id());
-        assertEquals("#DEL-1532001-99EX", d.code());
+        assertEquals("DEL-000001", d.code());
         assertFalse(d.liked());
         assertFalse(d.favorite());
         assertTrue(d.card().fresh());
