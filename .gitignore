@@ -13,3 +13,11 @@ latest-app.zip
 /package-lock.json
 
 src/main/frontend/generated/
+
+# Rahasia dan paket: jangan pernah ikut ter-commit
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.zip

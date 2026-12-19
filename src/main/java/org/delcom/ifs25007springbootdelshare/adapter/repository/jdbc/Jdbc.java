@@ -32,6 +32,7 @@ public final class Jdbc {
     }
 
     private static final String DB_ERROR = "Terjadi kesalahan pada basis data.";
+    private static final String UNIQUE_VIOLATION = "23505";
 
     private final DataSource dataSource;
     private final ThreadLocal<Connection> transaction = new ThreadLocal<>();
@@ -106,18 +107,20 @@ public final class Jdbc {
                 T result = work.get();
                 c.commit();
                 return result;
-            } catch (RuntimeException e) {
+            } catch (Throwable failure) {
+                // RuntimeException, Error, maupun SQLException dari commit(): selalu coba rollback, dan bila rollback
+                // ikut gagal, kegagalannya ditempelkan (suppressed) tanpa menggantikan error aslinya.
                 try {
                     c.rollback();
                 } catch (SQLException rollbackFailure) {
-                    e.addSuppressed(rollbackFailure);
+                    failure.addSuppressed(rollbackFailure);
                 }
-                throw e;
+                throw failure;
             } finally {
                 transaction.remove();
             }
         } catch (SQLException e) {
-            throw new DomainException(DB_ERROR, e);
+            throw translate(e);
         }
     }
 
@@ -131,8 +134,26 @@ public final class Jdbc {
                 return work.run(c);
             }
         } catch (SQLException e) {
-            throw new DomainException(DB_ERROR, e);
+            throw translate(e);
         }
+    }
+
+    /**
+     * Mengubah SQLException menjadi DomainException. Pelanggaran unique (SQLState 23505) diberi pesan yang aman
+     * dibaca pengguna; nama constraint dicari pada pesan driver (PostgreSQL dan H2 sama-sama menyebutnya).
+     */
+    static DomainException translate(SQLException e) {
+        if (!UNIQUE_VIOLATION.equals(e.getSQLState())) {
+            return new DomainException(DB_ERROR, e);
+        }
+        String detail = String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT);
+        String message = "Data yang sama sudah tersimpan.";
+        if (detail.contains("uq_loans_active_per_borrower_item")) {
+            message = "Kamu sudah mengajukan barang ini.";
+        } else if (detail.contains("uq_loans_one_approved_or_borrowed_per_item")) {
+            message = "Barang ini sudah disetujui atau sedang dipinjam peminjam lain.";
+        }
+        return new DomainException(message, e);
     }
 
     private static void bind(PreparedStatement ps, Object[] params) throws SQLException {

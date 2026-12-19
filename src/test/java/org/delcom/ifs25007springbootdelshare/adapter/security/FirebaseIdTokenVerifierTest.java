@@ -2,7 +2,7 @@ package org.delcom.ifs25007springbootdelshare.adapter.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import org.delcom.ifs25007springbootdelshare.adapter.json.MiniJson;
+import org.delcom.ifs25007springbootdelshare.adapter.json.Json;
 import org.delcom.ifs25007springbootdelshare.domain.entity.GoogleProfile;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -127,11 +127,11 @@ class FirebaseIdTokenVerifierTest {
             if (sb.length() > 1) {
                 sb.append(',');
             }
-            sb.append(MiniJson.quote(String.valueOf(k))).append(':');
+            sb.append(Json.quote(String.valueOf(k))).append(':');
             if (v instanceof Map<?, ?> inner) {
                 sb.append(json(inner));
             } else if (v instanceof String str) {
-                sb.append(MiniJson.quote(str));
+                sb.append(Json.quote(str));
             } else {
                 sb.append(v);
             }
@@ -268,7 +268,7 @@ class FirebaseIdTokenVerifierTest {
     void verifyFetchesCertificatesOnceAndCachesThem() throws Exception {
         AtomicInteger hits = new AtomicInteger();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        String body = "{\"k1\":" + MiniJson.quote(CERT_PEM) + "}";
+        String body = "{\"k1\":" + Json.quote(CERT_PEM) + "}";
         server.createContext("/certs", ex -> {
             hits.incrementAndGet();
             byte[] out = body.getBytes(StandardCharsets.UTF_8);

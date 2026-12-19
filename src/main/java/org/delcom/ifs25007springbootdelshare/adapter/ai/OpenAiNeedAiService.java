@@ -1,6 +1,6 @@
 package org.delcom.ifs25007springbootdelshare.adapter.ai;
 
-import org.delcom.ifs25007springbootdelshare.adapter.json.MiniJson;
+import org.delcom.ifs25007springbootdelshare.adapter.json.Json;
 import org.delcom.ifs25007springbootdelshare.domain.exception.DomainException;
 import org.delcom.ifs25007springbootdelshare.domain.port.INeedAiService;
 import java.io.IOException;
@@ -42,9 +42,9 @@ public class OpenAiNeedAiService implements INeedAiService {
     public List<NeedSuggestion> suggest(NeedQuery q) {
         String user = "Program studi: " + q.prodi() + "\nAngkatan: " + q.angkatan() + "\nMata kuliah: "
                 + String.join(", ", q.courses()) + "\nDibutuhkan: " + q.neededWhen() + "\nCerita: " + q.story();
-        String body = "{\"model\":" + MiniJson.quote(model) + ",\"temperature\":0.2,\"messages\":["
-                + "{\"role\":\"system\",\"content\":" + MiniJson.quote(SYSTEM_PROMPT) + "},"
-                + "{\"role\":\"user\",\"content\":" + MiniJson.quote(user) + "}]}";
+        String body = "{\"model\":" + Json.quote(model) + ",\"temperature\":0.2,\"messages\":["
+                + "{\"role\":\"system\",\"content\":" + Json.quote(SYSTEM_PROMPT) + "},"
+                + "{\"role\":\"user\",\"content\":" + Json.quote(user) + "}]}";
         HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
                 .timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/json")
@@ -68,11 +68,11 @@ public class OpenAiNeedAiService implements INeedAiService {
     /** Mengambil isi balasan, membuang pagar markdown, lalu membaca array JSON; item tidak valid dibuang. */
     static List<NeedSuggestion> parse(String responseBody) {
         try {
-            Map<?, ?> root = (Map<?, ?>) MiniJson.parse(responseBody);
+            Map<?, ?> root = (Map<?, ?>) Json.parse(responseBody);
             Map<?, ?> message = (Map<?, ?>) ((Map<?, ?>) ((List<?>) root.get("choices")).get(0)).get("message");
             String content = stripFence(String.valueOf(message.get("content")));
             List<NeedSuggestion> out = new ArrayList<>();
-            for (Object o : (List<?>) MiniJson.parse(content)) {
+            for (Object o : (List<?>) Json.parse(content)) {
                 if (o instanceof Map<?, ?> m && m.get("name") instanceof String n && !n.isBlank()
                         && m.get("reason") instanceof String r && !r.isBlank()) {
                     out.add(new NeedSuggestion(cut(n.trim().toLowerCase(java.util.Locale.ROOT), MAX_NAME),

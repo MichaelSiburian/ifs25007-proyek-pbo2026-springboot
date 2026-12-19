@@ -8,6 +8,7 @@ import org.delcom.ifs25007springbootdelshare.adapter.qr.ZxingQrCodeGenerator;
 import org.delcom.ifs25007springbootdelshare.adapter.repository.jdbc.*;
 import org.delcom.ifs25007springbootdelshare.adapter.security.BcryptPasswordHasher;
 import org.delcom.ifs25007springbootdelshare.adapter.security.FirebaseIdTokenVerifier;
+import org.delcom.ifs25007springbootdelshare.adapter.security.SecretPolicy;
 import org.delcom.ifs25007springbootdelshare.adapter.security.TokenSigner;
 import org.delcom.ifs25007springbootdelshare.adapter.storage.DbFileStorage;
 import org.delcom.ifs25007springbootdelshare.domain.port.*;
@@ -155,7 +156,8 @@ public class AppConfig {
 
     @Bean
     public TokenSigner tokenSigner(@Value("${APP_SECRET:}") String secret, Clock clock) {
-        return new TokenSigner(secret.isBlank() ? UUID.randomUUID() + UUID.randomUUID().toString() : secret, clock);
+        return new TokenSigner(SecretPolicy.resolve(secret, Logger.getLogger(AppConfig.class.getName())::warning),
+                clock);
     }
 
     @Bean

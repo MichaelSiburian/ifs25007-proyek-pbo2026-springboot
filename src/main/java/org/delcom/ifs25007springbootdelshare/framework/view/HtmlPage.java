@@ -1,6 +1,6 @@
 package org.delcom.ifs25007springbootdelshare.framework.view;
 
-import org.delcom.ifs25007springbootdelshare.adapter.json.MiniJson;
+import org.delcom.ifs25007springbootdelshare.adapter.json.Json;
 import org.delcom.ifs25007springbootdelshare.domain.exception.DomainException;
 import org.delcom.ifs25007springbootdelshare.usecase.Upload;
 import com.vaadin.flow.component.ClientCallable;
@@ -376,7 +376,7 @@ abstract class HtmlPage extends Div {
         if (json == null || json.isBlank()) {
             return out;
         }
-        ((Map<?, ?>) MiniJson.parse(json)).forEach((k, v) -> out.put(String.valueOf(k), v == null ? "" : String.valueOf(v)));
+        ((Map<?, ?>) Json.parse(json)).forEach((k, v) -> out.put(String.valueOf(k), v == null ? "" : String.valueOf(v)));
         return out;
     }
 

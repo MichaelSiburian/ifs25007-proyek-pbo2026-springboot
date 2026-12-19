@@ -1,6 +1,6 @@
 package org.delcom.ifs25007springbootdelshare.adapter.security;
 
-import org.delcom.ifs25007springbootdelshare.adapter.json.MiniJson;
+import org.delcom.ifs25007springbootdelshare.adapter.json.Json;
 import org.delcom.ifs25007springbootdelshare.domain.entity.GoogleProfile;
 import org.delcom.ifs25007springbootdelshare.domain.port.IGoogleIdentity;
 import java.io.ByteArrayInputStream;
@@ -75,9 +75,9 @@ public class FirebaseIdTokenVerifier implements IGoogleIdentity {
         if (!enabled()) {
             return "{}";
         }
-        return "{\"apiKey\":" + MiniJson.quote(apiKey) + ",\"authDomain\":" + MiniJson.quote(authDomain)
-                + ",\"projectId\":" + MiniJson.quote(projectId)
-                + (appId.isEmpty() ? "" : ",\"appId\":" + MiniJson.quote(appId)) + "}";
+        return "{\"apiKey\":" + Json.quote(apiKey) + ",\"authDomain\":" + Json.quote(authDomain)
+                + ",\"projectId\":" + Json.quote(projectId)
+                + (appId.isEmpty() ? "" : ",\"appId\":" + Json.quote(appId)) + "}";
     }
 
     @Override
@@ -155,7 +155,7 @@ public class FirebaseIdTokenVerifier implements IGoogleIdentity {
     private void refreshKeys(long now) throws IOException, InterruptedException, GeneralSecurityException {
         HttpRequest req = HttpRequest.newBuilder(URI.create(certsUrl)).timeout(Duration.ofSeconds(8)).GET().build();
         HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
-        if (res.statusCode() != 200 || !(MiniJson.parse(res.body()) instanceof Map<?, ?> pems)) {
+        if (res.statusCode() != 200 || !(Json.parse(res.body()) instanceof Map<?, ?> pems)) {
             throw new IOException("Sertifikat Firebase tidak dapat diambil");
         }
         CertificateFactory factory = CertificateFactory.getInstance("X.509");
@@ -170,7 +170,7 @@ public class FirebaseIdTokenVerifier implements IGoogleIdentity {
     }
 
     private static Map<?, ?> jsonPart(String base64Url) {
-        Object parsed = MiniJson.parse(new String(Base64.getUrlDecoder().decode(base64Url), StandardCharsets.UTF_8));
+        Object parsed = Json.parse(new String(Base64.getUrlDecoder().decode(base64Url), StandardCharsets.UTF_8));
         if (parsed instanceof Map<?, ?> map) {
             return map;
         }

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sun.net.httpserver.HttpServer;
 import org.delcom.ifs25007springbootdelshare.usecase.Fx;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.*;
-import org.delcom.ifs25007springbootdelshare.adapter.json.MiniJson;
+import org.delcom.ifs25007springbootdelshare.adapter.json.Json;
 import org.delcom.ifs25007springbootdelshare.adapter.pdf.SimplePdfWriter;
 import org.delcom.ifs25007springbootdelshare.adapter.presenter.Formatters;
 import org.delcom.ifs25007springbootdelshare.adapter.qr.ZxingQrCodeGenerator;
@@ -75,10 +75,10 @@ class AdapterTest {
         assertEquals(1, j.update("update users set name = ? where id = ?", "baru", id));
     }
 
-    // ---------- MiniJson ----------
+    // ---------- Json (Jackson) ----------
     @Test
-    void miniJsonParsesAndQuotes() {
-        Object v = MiniJson.parse(" {\"a\":[1,-2.5e1,true,false,null,\"x\\n\\t\\r\\b\\f\\\"\\\\\\u0041\\/\"],\"b\":{},\"c\":[]} ");
+    void jsonParsesAndQuotes() {
+        Object v = Json.parse(" {\"a\":[1,-2.5e1,true,false,null,\"x\\n\\t\\r\\b\\f\\\"\\\\\\u0041\\/\"],\"b\":{},\"c\":[]} ");
         Map<?, ?> m = (Map<?, ?>) v;
         List<?> a = (List<?>) m.get("a");
         assertEquals(1.0, a.get(0));
@@ -89,9 +89,34 @@ class AdapterTest {
         assertEquals("x\n\t\r\b\f\"\\A/", a.get(5));
         assertTrue(((Map<?, ?>) m.get("b")).isEmpty());
         assertTrue(((List<?>) m.get("c")).isEmpty());
-        assertEquals("\"a\\\"b\\\\\\n\\r\\t\\u0001é\"", MiniJson.quote("a\"b\\\n\r\t\u0001é"));
+        assertEquals("\"a\\\"b\\\\\\n\\r\\t\\u0001é\"", Json.quote("a\"b\\\n\r\t\u0001é"));
         for (String bad : new String[] {"", "{", "[1,", "{\"a\" 1}", "{\"a\":1,}x", "\"abc", "tru", "[1 2]", "{\"a\":1} x", "[", "{\"a\"", "nul"}) {
-            assertThrows(IllegalArgumentException.class, () -> MiniJson.parse(bad), bad);
+            assertThrows(IllegalArgumentException.class, () -> Json.parse(bad), bad);
+        }
+    }
+
+    @Test
+    void jsonEdgeCases() {
+        assertThrows(IllegalArgumentException.class, () -> Json.parse(null));
+        assertThrows(IllegalArgumentException.class, () -> Json.quote(null));
+        assertNull(Json.parse("null"));
+        assertEquals(true, Json.parse(" true "));
+        assertEquals("😀", ((Map<?, ?>) Json.parse("{\"k\":\"\\ud83d\\ude00\"}")).get("k"));
+        // semua angka menjadi Double, juga di dalam objek bersarang dan untuk bilangan sangat besar
+        Map<?, ?> nested = (Map<?, ?>) Json.parse("{\"o\":{\"n\":7,\"f\":1.5,\"big\":123456789012345678901234567890}}");
+        Map<?, ?> o = (Map<?, ?>) nested.get("o");
+        assertEquals(7.0, o.get("n"));
+        assertEquals(1.5, o.get("f"));
+        assertEquals(123456789012345678901234567890.0, o.get("big"));
+        // urutan field dipertahankan
+        assertEquals(List.of("z", "a", "m"), List.copyOf(((Map<?, ?>) Json.parse("{\"z\":1,\"a\":2,\"m\":3}")).keySet()));
+        // data setelah nilai pertama ditolak
+        for (String bad : new String[] {"{} {}", "[1]x", "1 2", "{\"a\":1}}"}) {
+            assertThrows(IllegalArgumentException.class, () -> Json.parse(bad), bad);
+        }
+        // quote lalu parse mengembalikan teks semula, termasuk karakter kontrol, emoji, dan pemisah baris Unicode
+        for (String text : new String[] {"", "biasa", "a\"b\\c", "baris\nbaru\ttab", "\u0000\u001f", "😀 é ü", "\u2028\u2029", "</script>"}) {
+            assertEquals(text, Json.parse(Json.quote(text)), text);
         }
     }
 
@@ -120,7 +145,7 @@ class AdapterTest {
     }
 
     private static String chat(String content) {
-        return "{\"choices\":[{\"message\":{\"content\":" + MiniJson.quote(content) + "}}]}";
+        return "{\"choices\":[{\"message\":{\"content\":" + Json.quote(content) + "}}]}";
     }
 
     private static final NeedQuery Q = new NeedQuery("S1 Informatika", "2025", List.of("AOK"), "cerita \"x\"", "Minggu ini");
@@ -339,8 +364,8 @@ class AdapterTest {
     }
 
     @Test
-    void miniJsonTopLevelNumberAndTokenSignerBranches() {
-        assertEquals(12.0, MiniJson.parse("12"));
+    void jsonTopLevelNumberAndTokenSignerBranches() {
+        assertEquals(12.0, Json.parse("12"));
         Fx.MutableClock clock = new Fx.MutableClock(Instant.parse("2026-12-08T00:00:00Z"));
         TokenSigner s = new TokenSigner("rahasia", clock);
         assertEquals(Optional.empty(), s.verify("1.2.3." + sign(s, "1.2.3")));

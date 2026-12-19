@@ -1,5 +1,6 @@
 package org.delcom.ifs25007springbootdelshare.framework.auth;
 
+import org.delcom.ifs25007springbootdelshare.adapter.security.RememberCookie;
 import org.delcom.ifs25007springbootdelshare.adapter.security.TokenSigner;
 import org.delcom.ifs25007springbootdelshare.domain.entity.GoogleProfile;
 import org.delcom.ifs25007springbootdelshare.domain.entity.User;
@@ -12,6 +13,7 @@ import com.vaadin.flow.server.VaadinSession;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Sesi login: atribut VaadinSession + cookie "ingat saya" bertanda tangan + penanda LOGGED_OUT_KEY. */
@@ -26,10 +28,13 @@ public class AuthSession {
 
     private final AuthUseCase auth;
     private final TokenSigner signer;
+    private final boolean secureCookie;
 
-    public AuthSession(AuthUseCase auth, TokenSigner signer) {
+    public AuthSession(AuthUseCase auth, TokenSigner signer,
+            @Value("${SESSION_COOKIE_SECURE:true}") boolean secureCookie) {
         this.auth = auth;
         this.signer = signer;
+        this.secureCookie = secureCookie;
     }
 
     /** Pengguna yang sedang login pada sesi ini (kosong bila belum login atau akun sudah dihapus/diblokir). */
@@ -120,11 +125,8 @@ public class AuthSession {
         if (response == null) {
             return;
         }
-        Cookie cookie = new Cookie(COOKIE, value);
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        cookie.setMaxAge(maxAgeSeconds);
-        cookie.setSecure(request != null && request.isSecure());
+        Cookie cookie = RememberCookie.build(COOKIE, value, maxAgeSeconds, secureCookie,
+                request != null && request.isSecure());
         response.addCookie(cookie);
     }
 }

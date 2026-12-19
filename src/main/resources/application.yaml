@@ -2,8 +2,10 @@ spring:
   application:
     name: delshare
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:proyek_pbo2026_delshare}
-    username: ${DB_USER:postgres}
+    # sslmode=require: koneksi ke PostgreSQL selalu lewat TLS. Hanya untuk PostgreSQL lokal tanpa TLS set DB_SSLMODE=disable.
+    # DB_USER tanpa nilai bawaan: aplikasi gagal start bila tidak diisi (tidak diam-diam memakai akun "postgres").
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:proyek_pbo2026_delshare}?sslmode=${DB_SSLMODE:require}
+    username: ${DB_USER}
     password: ${DB_PASSWORD:}
   servlet:
     multipart:

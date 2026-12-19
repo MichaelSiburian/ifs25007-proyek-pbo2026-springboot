@@ -67,7 +67,8 @@ class ConfigTest {
         assertTrue(users.existsByUsername("michael"));
         assertEquals(0, cfg.reminderJob(reminders).run());
         assertNotNull(cfg.tokenSigner("", clock).issue(1, java.time.Duration.ofHours(1)));
-        assertNotNull(cfg.tokenSigner("secret", clock));
+        assertNotNull(cfg.tokenSigner("rahasia-uji-yang-panjangnya-lebih-dari-32", clock));
+        assertThrows(IllegalStateException.class, () -> cfg.tokenSigner("secret", clock));
         assertEquals("Asia/Jakarta", clock.getZone().getId());
     }
 
