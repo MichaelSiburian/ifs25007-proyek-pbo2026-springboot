@@ -17,6 +17,21 @@ createdb proyek_pbo2026_delshare
 ./mvnw -B clean verify -Pproduction   # build + test + JaCoCo 100%
 ```
 
+### Build produksi dan menjalankan JAR (Windows PowerShell)
+
+Profil Maven `production` membangun bundel frontend Vaadin yang diminifikasi (tanpa mode DEV, tanpa berkas `copilot-*`).
+Versi yang dinilai harus dijalankan dari JAR hasil profil ini, bukan dengan `spring-boot:run`.
+
+```powershell
+.\mvnw.cmd -B clean package -Pproduction -DskipTests
+# variabel lingkungan diisi di sesi ini (atau cukup letakkan .env di folder tempat JAR dijalankan)
+$env:DB_USER = "..."; $env:DB_PASSWORD = "..."
+java -jar target\ifs25007-proyek-pbo2026-springboot-delshare-0.0.1-SNAPSHOT.jar
+```
+
+Pemeriksaan cepat: `curl.exe -s -H "Accept-Encoding: gzip" -D - -o NUL http://localhost:8080/welcome` harus memuat
+`Content-Encoding: gzip`. Rahasia tidak ada di berkas; semuanya dibaca dari variabel lingkungan atau `.env` (tidak ikut git).
+
 > `mvnw`, `mvnw.cmd`, dan `.mvn/` sudah disalin dari proyek P6 (Cashflow). `Jenkinsfile` dan `sonar-project.properties`
 > sudah diambil dari P6 (hanya nama proyek Sonar yang diganti).
 

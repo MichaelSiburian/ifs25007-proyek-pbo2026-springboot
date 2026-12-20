@@ -18,6 +18,11 @@ spring:
 
 server:
   port: ${APP_PORT:8080}
+  compression:
+    # Kompresi gzip untuk teks (HTML, CSS, JS, JSON, SVG); respons lebih kecil dari 1 KB dilewati.
+    enabled: true
+    mime-types: text/html,text/css,text/plain,text/javascript,application/javascript,application/json,image/svg+xml
+    min-response-size: 1024
   servlet:
     session:
       timeout: 30m
