@@ -32,7 +32,7 @@ class MigrationTest {
         new SchemaInitializer(ds).initialize();
         Jdbc j = new Jdbc(ds);
 
-        assertEquals(Optional.of(4), j.queryOne(
+        assertEquals(Optional.of(5), j.queryOne(
                 "select count(*) from flyway_schema_history where type = 'SQL' and success = true", rs -> rs.getInt(1)));
         insertUser(j, "a", "11S25007");
         assertThrows(DomainException.class, () -> insertUser(j, "b", "11S25007"));

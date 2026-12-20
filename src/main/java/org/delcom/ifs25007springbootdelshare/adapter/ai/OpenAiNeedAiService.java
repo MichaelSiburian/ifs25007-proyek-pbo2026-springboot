@@ -40,8 +40,7 @@ public class OpenAiNeedAiService implements INeedAiService {
 
     @Override
     public List<NeedSuggestion> suggest(NeedQuery q) {
-        String user = "Program studi: " + q.prodi() + "\nAngkatan: " + q.angkatan() + "\nMata kuliah: "
-                + String.join(", ", q.courses()) + "\nDibutuhkan: " + q.neededWhen() + "\nCerita: " + q.story();
+        String user = userPrompt(q);
         String body = "{\"model\":" + Json.quote(model) + ",\"temperature\":0.2,\"messages\":["
                 + "{\"role\":\"system\",\"content\":" + Json.quote(SYSTEM_PROMPT) + "},"
                 + "{\"role\":\"user\",\"content\":" + Json.quote(user) + "}]}";
@@ -65,14 +64,30 @@ public class OpenAiNeedAiService implements INeedAiService {
         }
     }
 
-    /** Mengambil isi balasan, membuang pagar markdown, lalu membaca array JSON; item tidak valid dibuang. */
+    /** Teks kebutuhan mahasiswa yang dikirim ke model; hanya field kebutuhan, tanpa identitas pengguna. */
+    static String userPrompt(NeedQuery q) {
+        return "Program studi: " + q.prodi() + "\nAngkatan: " + q.angkatan() + "\nMata kuliah: "
+                + String.join(", ", q.courses()) + "\nDibutuhkan: " + q.neededWhen() + "\nCerita: " + q.story();
+    }
+
+    /** Mengambil isi balasan format OpenAI lalu membacanya sebagai daftar saran. */
     static List<NeedSuggestion> parse(String responseBody) {
+        String content;
         try {
             Map<?, ?> root = (Map<?, ?>) Json.parse(responseBody);
             Map<?, ?> message = (Map<?, ?>) ((Map<?, ?>) ((List<?>) root.get("choices")).get(0)).get("message");
-            String content = stripFence(String.valueOf(message.get("content")));
+            content = String.valueOf(message.get("content"));
+        } catch (RuntimeException e) {
+            throw new DomainException("Balasan AI tidak dapat dibaca.", e);
+        }
+        return suggestions(content);
+    }
+
+    /** Membuang pagar markdown lalu membaca array JSON saran; item yang tidak valid dibuang. */
+    static List<NeedSuggestion> suggestions(String content) {
+        try {
             List<NeedSuggestion> out = new ArrayList<>();
-            for (Object o : (List<?>) Json.parse(content)) {
+            for (Object o : (List<?>) Json.parse(stripFence(content))) {
                 if (o instanceof Map<?, ?> m && m.get("name") instanceof String n && !n.isBlank()
                         && m.get("reason") instanceof String r && !r.isBlank()) {
                     out.add(new NeedSuggestion(cut(n.trim().toLowerCase(java.util.Locale.ROOT), MAX_NAME),

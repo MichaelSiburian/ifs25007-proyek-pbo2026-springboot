@@ -5,7 +5,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.delcom.ifs25007springbootdelshare.DotEnv;
 import org.delcom.ifs25007springbootdelshare.adapter.Repos;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.FallbackNeedAiService;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.FakeAiProvider;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.GuardedAiProvider;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.InMemoryNeedAiService;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.UnavailableAiProvider;
+import org.delcom.ifs25007springbootdelshare.adapter.repository.jdbc.Jdbc;
+import org.delcom.ifs25007springbootdelshare.adapter.repository.jdbc.SchemaInitializer;
+import org.delcom.ifs25007springbootdelshare.domain.port.IAiProvider;
+import org.delcom.ifs25007springbootdelshare.domain.port.INeedAiService;
+import org.delcom.ifs25007springbootdelshare.domain.repository.IAiAuditRepository;
 import org.delcom.ifs25007springbootdelshare.usecase.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,7 +66,7 @@ class ConfigTest {
         var reminders = cfg.reminderUseCase(loans, items, users, notifier, clock);
         assertNotNull(cfg.chatUseCase(chats, users, items, loans, storage, clock));
         assertNotNull(cfg.reportUseCase(reports, users, items, loans, checks, storage, notifier, clock));
-        assertNotNull(cfg.aiSearchUseCase(cfg.needAiService("", "", "m"), items, ratings, aiRepo, clock));
+        assertNotNull(cfg.aiSearchUseCase(cfg.needAiService(new UnavailableAiProvider(), "", "", "m"), items, ratings, aiRepo, clock));
         assertNotNull(cfg.adminUseCase(users, items, loans, reports, hasher));
         assertNotNull(cfg.presenceUseCase(users, clock));
         var seed = cfg.seedUseCase(users, items, loans, chats, hasher, notifier, clock);
@@ -74,10 +82,46 @@ class ConfigTest {
 
     @Test
     void aiServiceChoosesImplementationFromConfig() {
-        assertInstanceOf(InMemoryNeedAiService.class, cfg.needAiService("", "", "m"));
-        assertInstanceOf(InMemoryNeedAiService.class, cfg.needAiService("http://x", "", "m"));
-        assertInstanceOf(InMemoryNeedAiService.class, cfg.needAiService("", "key", "m"));
-        assertInstanceOf(FallbackNeedAiService.class, cfg.needAiService("http://x/v1", "key", "m"));
+        IAiProvider none = new UnavailableAiProvider();
+        assertInstanceOf(InMemoryNeedAiService.class, cfg.needAiService(none, "", "", "m"));
+        assertInstanceOf(InMemoryNeedAiService.class, cfg.needAiService(none, "http://x", "", "m"));
+        assertInstanceOf(InMemoryNeedAiService.class, cfg.needAiService(none, "", "key", "m"));
+        assertInstanceOf(FallbackNeedAiService.class, cfg.needAiService(none, "http://x/v1", "key", "m"));
+        assertInstanceOf(FallbackNeedAiService.class, cfg.needAiService(new FakeAiProvider(), "", "", "m"));
+    }
+
+    @Test
+    void aiProviderChoiceFollowsConfig() {
+        var audit = cfg.aiAuditRepository(new Jdbc(Repos.dataSource()), null);
+        var limiter = cfg.aiRateLimiter(5, 10, cfg.clock());
+        assertInstanceOf(UnavailableAiProvider.class, cfg.aiProvider(audit, limiter, cfg.clock(), "", "", "m", 5, 1));
+        assertInstanceOf(UnavailableAiProvider.class, cfg.aiProvider(audit, limiter, cfg.clock(), "gemini", " ", "m", 5, 1));
+        IAiProvider gemini = cfg.aiProvider(audit, limiter, cfg.clock(), " GEMINI ", "kunci-uji", "model-uji", 5, 1);
+        assertInstanceOf(GuardedAiProvider.class, gemini);
+        assertTrue(gemini.configured());
+        assertEquals("gemini", gemini.name());
+        assertEquals("fake", cfg.aiProvider(audit, limiter, cfg.clock(), "fake", "", "m", 5, 1).name());
+        var e = assertThrows(IllegalStateException.class, () -> cfg.aiProvider(audit, limiter, cfg.clock(), "lain", "", "m", 5, 1));
+        assertEquals("AI_PROVIDER tidak dikenal. Gunakan gemini atau fake.", e.getMessage());
+    }
+
+    @Test
+    void providerBackedAiSearchWritesAuditAndRetentionJobPrunes() {
+        DataSource ds = Repos.dataSource();
+        new SchemaInitializer(ds).initialize();
+        Jdbc jdbc = new Jdbc(ds);
+        var audit = cfg.aiAuditRepository(jdbc, null);
+        IAiProvider provider = cfg.aiProvider(audit, cfg.aiRateLimiter(5, 10, cfg.clock()), cfg.clock(), "fake", "", "m", 5, 1);
+        var service = cfg.needAiService(provider, "", "", "m");
+        var out = service.suggest(new INeedAiService.NeedQuery("S1", "2025", java.util.List.of("AOK"), "", "x", 3));
+        assertEquals("kalkulator", out.get(0).name());
+        assertEquals(1, jdbc.queryOne("select count(*) from ai_audit_log where status = 'OK' and user_id = 3 and provider = 'fake'",
+                rs -> rs.getInt(1)).orElseThrow());
+        audit.record(new IAiAuditRepository.AiAuditEntry(3, "p", "fake", "OK", 0, 0, 1,
+                java.time.LocalDateTime.now(cfg.clock()).minusDays(120)));
+        assertEquals(1, cfg.aiAuditRetentionJob(audit, cfg.clock(), 90).run());
+        assertEquals(1, jdbc.queryOne("select count(*) from ai_audit_log", rs -> rs.getInt(1)).orElseThrow());
+        assertEquals(1, cfg.aiAuditRetentionJob(audit, cfg.clock(), 0).run());
     }
 
     @Test

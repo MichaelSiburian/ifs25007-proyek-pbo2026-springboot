@@ -55,11 +55,12 @@ public class AiSearchUseCase {
         this.clock = clock;
     }
 
-    public List<Recommendation> search(AiSearchCommand c) {
+    /** userId dipakai untuk pembatasan laju dan audit AI; boleh null untuk pemanggil sistem. */
+    public List<Recommendation> search(Integer userId, AiSearchCommand c) {
         required(Validation.filled(c.prodi(), c.angkatan(), c.courses(), c.neededWhen())
                 && !c.courses().isEmpty(), "Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.");
         List<NeedSuggestion> suggestions = ai.suggest(new NeedQuery(c.prodi(), c.angkatan(), c.courses(),
-                c.story() == null ? "" : c.story(), c.neededWhen()));
+                c.story() == null ? "" : c.story(), c.neededWhen(), userId));
         Set<String> seen = new HashSet<>();
         return suggestions.stream()
                 .filter(s -> seen.add(s.name().toLowerCase(Locale.ROOT)))

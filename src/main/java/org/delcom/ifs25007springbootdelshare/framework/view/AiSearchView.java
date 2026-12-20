@@ -92,12 +92,13 @@ public class AiSearchView extends HtmlPage {
         render(TplAi.process(cmd));
         js("const el = this; [0, 1, 2].forEach((n) => setTimeout(() => { const e = el.querySelector('#s' + n);"
                 + " if (e) { e.innerHTML = $0; } }, 1600 * (n + 1)));".replace("$0", "'" + TplAi.OKI.replace("'", "\\'") + "'"));
+        Integer userId = session.user().id(); // dibaca di thread permintaan, bukan di thread asinkron
         UI ui = UI.getCurrent();
         int previous = ui.getPollInterval();
         ui.setPollInterval(500);
         long started = System.currentTimeMillis();
         CompletableFuture.supplyAsync(() -> {
-            List<Recommendation> r = ai.search(cmd);
+            List<Recommendation> r = ai.search(userId, cmd);
             long wait = MIN_PROCESS_MS - (System.currentTimeMillis() - started);
             if (wait > 0) {
                 try {

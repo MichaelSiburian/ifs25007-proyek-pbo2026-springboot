@@ -230,7 +230,7 @@ class SupportTest {
         fx.items.save(fx.item(fx.owner, "Mouse Lain", ShareMethod.DIPINJAMKAN).withDetails("Mouse Lain", Category.ELEKTRONIK,
                 ShareMethod.DIPINJAMKAN, 4, 7, "d", null, List.of("S1 Teknik Elektro"), java.time.LocalDateTime.now(fx.clock)));
         fx.ratings.save(new Rating(null, generic.id(), 1, fx.borrower.id(), 5, java.time.LocalDateTime.now(fx.clock)));
-        var res = fx.aiSearch().search(ai("S1 Informatika", List.of("AOK", "Kalkulus"), "butuh payung dan kabel"));
+        var res = fx.aiSearch().search(null, ai("S1 Informatika", List.of("AOK", "Kalkulus"), "butuh payung dan kabel"));
         assertEquals("Kalkulator Scientific", res.get(0).suggestedName());
         assertTrue(res.get(0).reason().endsWith("cocok untuk prodimu"));
         assertTrue(res.get(0).available());
@@ -246,11 +246,11 @@ class SupportTest {
     void aiSearchDedupesValidatesAndSaves() {
         fx.ai = q -> List.of(new NeedSuggestion("Mouse", "a"), new NeedSuggestion("mouse", "b"));
         AiSearchUseCase uc = fx.aiSearch();
-        var res = uc.search(ai("S1", List.of("X"), null));
+        var res = uc.search(null, ai("S1", List.of("X"), null));
         assertEquals(1, res.size());
-        msg("Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.", () -> uc.search(ai("", List.of("X"), "")));
-        msg("Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.", () -> uc.search(ai("S1", List.of(), "")));
-        msg("Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.", () -> uc.search(ai("S1", null, "")));
+        msg("Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.", () -> uc.search(null, ai("", List.of("X"), "")));
+        msg("Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.", () -> uc.search(null, ai("S1", List.of(), "")));
+        msg("Program studi, angkatan, mata kuliah, dan waktu kebutuhan wajib diisi.", () -> uc.search(null, ai("S1", null, "")));
         AiSearchRecord saved = uc.save(fx.owner.id(), ai("S1", List.of("X", "Y"), null), res);
         assertEquals("X, Y", saved.courses());
         assertEquals("", saved.story());
@@ -360,14 +360,14 @@ class SupportTest {
         Item b = fx.item(fx.other, "Mouse Gaming", ShareMethod.DIPINJAMKAN);
         fx.ratings.save(new Rating(null, b.id(), 1, fx.borrower.id(), 5, java.time.LocalDateTime.now(fx.clock)));
         fx.ai = q -> List.of(new NeedSuggestion("mouse", "perlu"), new NeedSuggestion("mouse bluetooth wireless", "nirkabel"));
-        var res = fx.aiSearch().search(ai("S1 Informatika", List.of("X"), null));
+        var res = fx.aiSearch().search(null, ai("S1 Informatika", List.of("X"), null));
         assertEquals("Mouse Gaming", res.get(0).suggestedName());
         assertEquals(2, res.size());
         assertFalse(res.get(1).available());
         assertNotEquals(a.id(), res.get(0).item().id());
         fx.items.save(fx.item(fx.owner, "Mouse", ShareMethod.DIPINJAMKAN));
         fx.ai = q -> List.of(new NeedSuggestion("mouse bluetooth wireless", "nirkabel"));
-        var sub = fx.aiSearch().search(ai("S1 Informatika", List.of("X"), null));
+        var sub = fx.aiSearch().search(null, ai("S1 Informatika", List.of("X"), null));
         assertEquals("Mouse", sub.get(0).item().name().substring(0, 5));
     }
 

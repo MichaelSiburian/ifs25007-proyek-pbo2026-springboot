@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
 /**
- * Uji konkurensi pada PostgreSQL sungguhan (migrasi V1-V5, kunci baris, dan partial unique index).
+ * Uji konkurensi pada PostgreSQL sungguhan (migrasi V1-V6, kunci baris, dan partial unique index).
  *
  * <p>OPT-IN: dilewati bila TEST_PG_URL kosong. Isi TEST_PG_URL (jdbc:postgresql://host/namadb?sslmode=require),
  * TEST_PG_USER, TEST_PG_PASSWORD dengan akun yang boleh CREATE DATABASE pada Neon {@code delshare-dev}.
@@ -74,7 +74,7 @@ class PostgresLoanConcurrencyTest {
             assertTrue(rs.next());
             assertEquals(name, rs.getString(1), "koneksi uji bukan ke database sementara");
         }
-        r = Repos.jdbc(ds); // menjalankan Flyway V1-V5 di database sementara
+        r = Repos.jdbc(ds); // menjalankan Flyway V1-V6 di database sementara
         ContributionUseCase contributions = new ContributionUseCase(r.logs(), r.users(), lines -> new byte[0], fx.clock);
         uc = new LoanUseCase(r.loans(), r.items(), r.users(), r.ratings(), contributions,
                 new Notifier(r.notifications(), fx.clock), fx.clock);
@@ -147,9 +147,9 @@ class PostgresLoanConcurrencyTest {
     }
 
     @Test
-    void migrationsV1ToV5RanAndBothPartialIndexesExist() {
+    void migrationsV1ToV6RanAndBothPartialIndexesExist() {
         Jdbc j = new Jdbc(ds);
-        assertEquals(5, j.queryOne("select count(*) from flyway_schema_history where success = true and type = 'SQL'",
+        assertEquals(6, j.queryOne("select count(*) from flyway_schema_history where success = true and type = 'SQL'",
                 rs -> rs.getInt(1)).orElseThrow());
         for (String index : List.of("uq_loans_active_per_borrower_item", "uq_loans_one_approved_or_borrowed_per_item")) {
             String def = j.queryOne("select indexdef from pg_indexes where schemaname = 'public' and indexname = ?",

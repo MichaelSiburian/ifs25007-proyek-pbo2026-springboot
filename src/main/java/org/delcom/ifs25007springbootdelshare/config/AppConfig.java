@@ -1,8 +1,14 @@
 package org.delcom.ifs25007springbootdelshare.config;
 
+import org.delcom.ifs25007springbootdelshare.adapter.ai.AiRateLimiter;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.FakeAiProvider;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.FallbackNeedAiService;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.GeminiProvider;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.GuardedAiProvider;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.InMemoryNeedAiService;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.OpenAiNeedAiService;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.ProviderNeedAiService;
+import org.delcom.ifs25007springbootdelshare.adapter.ai.UnavailableAiProvider;
 import org.delcom.ifs25007springbootdelshare.adapter.pdf.SimplePdfWriter;
 import org.delcom.ifs25007springbootdelshare.adapter.qr.ZxingQrCodeGenerator;
 import org.delcom.ifs25007springbootdelshare.adapter.repository.jdbc.*;
@@ -20,6 +26,7 @@ import java.time.Clock;
 import java.util.logging.Logger;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.Locale;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
@@ -144,14 +151,46 @@ public class AppConfig {
     }
 
     @Bean
-    public INeedAiService needAiService(@Value("${OPENAI_ENDPOINT:}") String endpoint,
+    public IAiAuditRepository aiAuditRepository(Jdbc jdbc, SchemaInitializer schema) {
+        return new JdbcAiAuditRepository(jdbc);
+    }
+
+    @Bean
+    public AiRateLimiter aiRateLimiter(@Value("${AI_RATE_LIMIT_PER_USER_PER_HOUR:30}") int perUserPerHour,
+            @Value("${AI_DAILY_BUDGET:500}") int dailyBudget, Clock clock) {
+        return new AiRateLimiter(perUserPerHour, dailyBudget, clock);
+    }
+
+    /**
+     * Penyedia AI utama. AI_PROVIDER: kosong atau "gemini" (butuh GEMINI_API_KEY), atau "fake" (hanya tes/demo).
+     * Tanpa kunci, penyedia dianggap tidak tersedia dan aplikasi memakai layanan cadangan yang sudah ada.
+     */
+    @Bean
+    public IAiProvider aiProvider(IAiAuditRepository audit, AiRateLimiter limiter, Clock clock,
+            @Value("${AI_PROVIDER:}") String provider, @Value("${GEMINI_API_KEY:}") String geminiKey,
+            @Value("${GEMINI_MODEL_CHAT:gemini-3.5-flash-lite}") String model,
+            @Value("${AI_TIMEOUT_SECONDS:30}") int timeoutSeconds, @Value("${AI_MAX_RETRIES:2}") int maxRetries) {
+        IAiProvider base = switch (provider.trim().toLowerCase(Locale.ROOT)) {
+            case "fake" -> new FakeAiProvider();
+            case "", "gemini" -> geminiKey.isBlank() ? new UnavailableAiProvider()
+                    : new GeminiProvider(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
+                            GeminiProvider.DEFAULT_BASE_URL, geminiKey, model, Duration.ofSeconds(timeoutSeconds),
+                            maxRetries, GeminiProvider::pause);
+            default -> throw new IllegalStateException("AI_PROVIDER tidak dikenal. Gunakan gemini atau fake.");
+        };
+        return base.configured() ? new GuardedAiProvider(base, limiter, audit, clock) : base;
+    }
+
+    /** Urutan: penyedia AI utama, lalu layanan OpenAI-compatible bila dikonfigurasi, terakhir aturan bawaan. */
+    @Bean
+    public INeedAiService needAiService(IAiProvider provider, @Value("${OPENAI_ENDPOINT:}") String endpoint,
             @Value("${OPENAI_KEY:}") String key, @Value("${OPENAI_MODEL:gpt-4o-mini}") String model) {
-        InMemoryNeedAiService rules = new InMemoryNeedAiService();
-        if (key.isBlank() || endpoint.isBlank()) {
-            return rules;
+        INeedAiService chain = new InMemoryNeedAiService();
+        if (!key.isBlank() && !endpoint.isBlank()) {
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+            chain = new FallbackNeedAiService(new OpenAiNeedAiService(client, endpoint, key, model), chain);
         }
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        return new FallbackNeedAiService(new OpenAiNeedAiService(client, endpoint, key, model), rules);
+        return provider.configured() ? new FallbackNeedAiService(new ProviderNeedAiService(provider), chain) : chain;
     }
 
     @Bean
@@ -274,5 +313,11 @@ public class AppConfig {
     @Bean
     public ReminderJob reminderJob(ReminderUseCase reminders) {
         return new ReminderJob(reminders);
+    }
+
+    @Bean
+    public AiAuditRetentionJob aiAuditRetentionJob(IAiAuditRepository audit, Clock clock,
+            @Value("${AI_AUDIT_RETENTION_DAYS:90}") int retentionDays) {
+        return new AiAuditRetentionJob(audit, clock, retentionDays);
     }
 }
