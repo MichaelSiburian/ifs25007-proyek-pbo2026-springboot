@@ -169,6 +169,7 @@ abstract class HtmlPage extends Div {
               const tg = e.target.closest('[data-toggle]');
               if (tg && el.contains(tg)) {
                 e.stopPropagation();
+                e.preventDefault();
                 const d = document.getElementById(tg.dataset.toggle);
                 if (d) { d.hidden = !d.hidden; }
                 return;
@@ -198,6 +199,7 @@ abstract class HtmlPage extends Div {
               if (s && el.contains(s)) { pickSlot(s); return; }
               const t = e.target.closest('[data-act]');
               if (t && el.contains(t)) {
+                if (t.tagName === 'A' && t.dataset.act === 'go' && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) { return; }
                 e.preventDefault();
                 if (t.dataset.confirm && !window.confirm(t.dataset.confirm)) { return; }
                 send(t.dataset.act, t.dataset.arg, t);
@@ -266,7 +268,7 @@ abstract class HtmlPage extends Div {
     /** Mengganti seluruh isi halaman dengan markup baru. */
     protected void render(String html) {
         removeAll();
-        add(new Html("<div>" + html + "</div>"));
+        add(new Html("<div>" + Links.crawlable(html) + "</div>"));
     }
 
     /** Menampilkan pesan pada elemen kesalahan inline (class "er") berdasarkan id. */

@@ -13,8 +13,13 @@ public class AppShell implements AppShellConfigurator {
     /** Judul bawaan di HTML awal (sebelum JavaScript jalan); tiap halaman menggantinya lewat @PageTitle. */
     static final String DEFAULT_TITLE = "DelShare | Berbagi dan Pinjam Barang Antar Mahasiswa";
 
+    /** Deskripsi untuk mesin pencari; sengaja umum dan tanpa data pribadi. */
+    static final String DESCRIPTION = "Platform berbagi dan meminjam barang antar mahasiswa Institut Teknologi Del, "
+            + "dengan AI Search untuk mencari barang dan QR Code untuk serah terima yang aman.";
+
     @Override
     public void configurePage(AppShellSettings settings) {
         settings.setPageTitle(DEFAULT_TITLE);
+        settings.addMetaTag("description", DESCRIPTION);
     }
 }

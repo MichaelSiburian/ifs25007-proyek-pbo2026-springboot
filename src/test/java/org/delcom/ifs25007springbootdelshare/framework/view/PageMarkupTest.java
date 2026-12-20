@@ -43,9 +43,10 @@ class PageMarkupTest {
     }
 
     @Test
-    void appShellHasMeaningfulDefaultTitle() {
+    void appShellHasMeaningfulDefaultTitleAndDescription() {
         assertNotNull(AppShell.DEFAULT_TITLE);
         assertFalse(AppShell.DEFAULT_TITLE.isBlank());
+        assertTrue(AppShell.DESCRIPTION.length() >= 50 && AppShell.DESCRIPTION.length() <= 160);
     }
 
     @Test

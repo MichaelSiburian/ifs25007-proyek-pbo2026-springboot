@@ -384,6 +384,6 @@ if(t-tm>250){tm=t;const rem=lim-T/1000,e=$('#gtm');e.textContent='⏱ '+mmss(rem
 function appin(){document.body.classList.toggle('appin',!PUB.includes(cur.r));document.body.classList.toggle('scrl',scrollY>8)}
 addEventListener('scroll',()=>document.body.classList.toggle('scrl',scrollY>8),{passive:true});
 /* ---- boot: efek tiap halaman Vaadin; landing aktif bila ada .hero ---- */
-addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-go],[data-scroll]');if(!g)return;if(g.dataset.go){location.href='/'+g.dataset.go;return}const t=document.getElementById(g.dataset.scroll);if(t)t.scrollIntoView({behavior:'smooth'})});
+addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-go],[data-scroll]');if(!g)return;if(g.dataset.go){e.preventDefault();location.href='/'+g.dataset.go;return}const t=document.getElementById(g.dataset.scroll);if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth'})}});
 let q=0;new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>{rev();landing();document.body.classList.toggle('scrl',scrollY>8)})}).observe(document.body,{childList:true,subtree:true});rev();landing();
 }catch(e){console.warn('DelShare layer',e)}})();
