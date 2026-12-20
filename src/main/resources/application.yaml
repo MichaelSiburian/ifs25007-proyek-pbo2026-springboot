@@ -42,3 +42,4 @@ app:
 
 vaadin:
   launch-browser: false
+  resourceCacheTime: 2592000
