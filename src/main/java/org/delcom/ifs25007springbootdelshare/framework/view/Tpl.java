@@ -227,7 +227,7 @@ public final class Tpl {
                         + "<button class=\"btn bo bw bs\"" + act("demo", "michael") + ">Akun demo mahasiswa</button>"
                         + "<button class=\"btn bo bw bs\"" + act("demo", "luffy") + ">Akun demo lain</button></div>"
                 : "";
-        return "<div class=\"auth\">" + authSide() + "<div class=\"r1\"><div class=\"atl\">" + Icons.themeToggle() + "</div><div class=\"f\" data-scope=\"1\">"
+        return "<main class=\"auth\">" + authSide() + "<div class=\"r1\"><div class=\"atl\">" + Icons.themeToggle() + "</div><div class=\"f\" data-scope=\"1\">"
                 + "<div class=\"mo\" style=\"justify-content:center;margin-bottom:12px\"><div class=\"lg\">" + logo("")
                 + "</div></div><h1 style=\"font-size:30px\"><span style=\"color:#E54D37\">Welcome</span> "
                 + "<span style=\"color:#1E3127\" class=\"bk2\">Back</span></h1><div class=\"sm\" style=\"margin:6px 0 18px;"
@@ -242,7 +242,7 @@ public final class Tpl {
                 + act("forgot", "") + ">Forgot Password?</a></div><div class=\"er\" id=\"le\"></div>"
                 + "<button class=\"btn bw\" id=\"login-submit\" style=\"padding:12px\"" + act("login", "") + ">Log In</button>"
                 + demoButtons + "<div class=\"c\" style=\"margin-top:18px\">Belum punya akun? <a" + go("register")
-                + " style=\"font-weight:700\">Daftar</a></div></div></div></div>";
+                + " style=\"font-weight:700\">Daftar</a></div></div></div></main>";
     }
 
     private static String options(List<String> values, String placeholder) {
@@ -256,7 +256,7 @@ public final class Tpl {
     }
 
     public static String register(List<String> prodi, List<String> angkatan, boolean google) {
-        return "<div class=\"auth\">" + authSide() + "<div class=\"r1\"><div class=\"atl\">" + Icons.themeToggle() + "</div><div class=\"f\" data-scope=\"1\">"
+        return "<main class=\"auth\">" + authSide() + "<div class=\"r1\"><div class=\"atl\">" + Icons.themeToggle() + "</div><div class=\"f\" data-scope=\"1\">"
                 + "<div class=\"mo\" style=\"justify-content:center;margin-bottom:12px\"><div class=\"lg\">" + logo("")
                 + "</div></div><h1 style=\"font-size:28px\">Buat akun DelShare</h1><div class=\"sm\" style=\"margin:6px 0 18px;"
                 + "font-size:14px\">Daftar cepat dengan Google, atau isi sendiri dengan data mahasiswa IT Del.</div>"
@@ -279,7 +279,7 @@ public final class Tpl {
                 + "name=\"agree\">Saya setuju dengan ketentuan penggunaan DelShare.</label><div class=\"er\" id=\"rer\">"
                 + "</div><button class=\"btn bg bw\" style=\"padding:12px\"" + act("register", "") + ">Daftar</button>"
                 + "<div class=\"c\" style=\"margin-top:14px\">Sudah punya akun? <a" + go("login")
-                + " style=\"font-weight:700\">Masuk</a></div></div></div></div>";
+                + " style=\"font-weight:700\">Masuk</a></div></div></div></main>";
     }
 
     /** Langkah kedua daftar cepat: akun Google sudah terhubung, pengguna melengkapi data yang belum ada. */
@@ -288,7 +288,7 @@ public final class Tpl {
         String pic = g.pictureUrl() != null && g.pictureUrl().startsWith("https://")
                 ? "<img src=\"" + esc(g.pictureUrl()) + "\" alt=\"\" referrerpolicy=\"no-referrer\">"
                 : "<b>" + esc(g.name().isEmpty() ? "?" : g.name().substring(0, 1).toUpperCase()) + "</b>";
-        return "<div class=\"auth\">" + authSide() + "<div class=\"r1\"><div class=\"atl\">" + Icons.themeToggle() + "</div><div class=\"f\" data-scope=\"1\">"
+        return "<main class=\"auth\">" + authSide() + "<div class=\"r1\"><div class=\"atl\">" + Icons.themeToggle() + "</div><div class=\"f\" data-scope=\"1\">"
                 + "<div class=\"mo\" style=\"justify-content:center;margin-bottom:12px\"><div class=\"lg\">" + logo("")
                 + "</div></div><h1 style=\"font-size:28px\">Satu langkah lagi</h1><div class=\"sm\" style=\"margin:6px 0 16px;"
                 + "font-size:14px\">Akun Google sudah terhubung. Lengkapi data berikut agar akun DelShare-mu siap dipakai."
@@ -309,7 +309,7 @@ public final class Tpl {
                 + "name=\"agree\">Saya setuju dengan ketentuan penggunaan DelShare.</label><div class=\"er\" id=\"rer\">"
                 + "</div><button class=\"btn bg bw\" style=\"padding:12px\"" + act("register-google", "")
                 + ">Selesaikan pendaftaran</button><div class=\"c\" style=\"margin-top:14px\">Bukan akun ini? <a"
-                + act("google-cancel", "") + " style=\"font-weight:700\">Pakai cara lain</a></div></div></div></div>";
+                + act("google-cancel", "") + " style=\"font-weight:700\">Pakai cara lain</a></div></div></div></main>";
     }
 
     // ------------------------------------------------------------------ beranda

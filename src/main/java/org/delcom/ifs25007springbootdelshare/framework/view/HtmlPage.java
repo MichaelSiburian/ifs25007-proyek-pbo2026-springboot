@@ -74,7 +74,7 @@ abstract class HtmlPage extends Div {
               const fr = new FileReader(); fr.onerror = rej; fr.onload = () => res(fr.result); fr.readAsDataURL(file);
             });
             const toast = (m) => {
-              const t = document.createElement('div'); t.className = 'toast tbad'; t.textContent = m;
+              const t = document.createElement('div'); t.className = 'toast tbad'; t.setAttribute('role', 'alert'); t.textContent = m;
               document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
             };
             const pickSlot = (s) => {
