@@ -1,10 +1,12 @@
 package org.delcom.ifs25007springbootdelshare.framework.view;
 
+import com.vaadin.flow.component.dependency.JavaScript;
 import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.page.AppShellConfigurator;
 import com.vaadin.flow.server.AppShellSettings;
 
 /** Konfigurasi aplikasi: stylesheet DelShare (font Ubuntu dimuat tanpa memblokir render oleh HtmlPage). */
+@JavaScript("delshare-a11y.js")
 @StyleSheet("delshare.css")
 @StyleSheet("delshare-landing.css")
 public class AppShell implements AppShellConfigurator {
