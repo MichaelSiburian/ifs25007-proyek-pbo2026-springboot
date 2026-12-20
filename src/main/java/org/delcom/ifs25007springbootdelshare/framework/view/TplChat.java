@@ -116,7 +116,7 @@ final class TplChat {
 
     /** Halaman Pesan: daftar percakapan di kiri dan percakapan terbuka di kanan (other boleh null). */
     static String page(List<Conversation> cs, User other, List<ChatMessage> msgs, Integer me, LocalDate today) {
-        return "<div class=\"cd chat" + (other != null ? " has" : "") + "\"><div class=\"lst\"><div style=\"padding:14px\">"
+        return "<h1 class=\"sr-only\">Pesan</h1><div class=\"cd chat" + (other != null ? " has" : "") + "\"><div class=\"lst\"><div style=\"padding:14px\">"
                 + "<h2>Pesan</h2><input class=\"in\" style=\"margin-top:10px\" placeholder=\"Cari percakapan...\""
                 + " data-filter=\"cl\"></div><div class=\"sm\" style=\"padding:0 14px\">SEMUA PERCAKAPAN</div><div id=\"cl\">"
                 + list(cs, other == null ? null : other.id(), today) + "</div></div><div class=\"thr\">"

@@ -21,3 +21,6 @@ src/main/frontend/generated/
 *.key
 *.p12
 *.zip
+
+# Cadangan sunting
+*.bak

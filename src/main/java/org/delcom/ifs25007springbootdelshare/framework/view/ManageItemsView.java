@@ -24,6 +24,7 @@ import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.Html;
@@ -89,7 +90,9 @@ public class ManageItemsView extends VerticalLayout {
         var incoming = loans.activity(me.id(), Scope.INCOMING, null);
         long pending = incoming.stream().filter(v -> v.loan().status() == LoanStatus.MENUNGGU_PERSETUJUAN).count();
         long lentOut = incoming.stream().filter(v -> v.loan().status() == LoanStatus.SEDANG_DIPINJAM).count();
-        add(hero, cards(stat("Barang saya", myItems), stat("Tersedia", available), stat("Sedang dipinjam", lentOut),
+        H1 pageTitle = new H1("Kelola barang saya");
+        pageTitle.addClassName("sr-only");
+        add(pageTitle, hero, cards(stat("Barang saya", myItems), stat("Tersedia", available), stat("Sedang dipinjam", lentOut),
                 stat("Permintaan masuk", pending),
                 stat("Poin semester", contributions.score(me.id()).semester().points())));
         if (pending > 0) {
