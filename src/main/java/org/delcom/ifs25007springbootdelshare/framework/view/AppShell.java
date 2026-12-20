@@ -4,8 +4,7 @@ import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.page.AppShellConfigurator;
 import com.vaadin.flow.server.AppShellSettings;
 
-/** Konfigurasi aplikasi: font Ubuntu dan stylesheet DelShare (meniru prototipe). */
-@StyleSheet("https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,400;0,500;0,700;1,400;1,700&family=Ubuntu+Mono:wght@400;700&display=swap")
+/** Konfigurasi aplikasi: stylesheet DelShare (font Ubuntu dimuat tanpa memblokir render oleh HtmlPage). */
 @StyleSheet("delshare.css")
 @StyleSheet("delshare-landing.css")
 public class AppShell implements AppShellConfigurator {
@@ -20,6 +19,7 @@ public class AppShell implements AppShellConfigurator {
     @Override
     public void configurePage(AppShellSettings settings) {
         settings.setPageTitle(DEFAULT_TITLE);
+        settings.addLink("preconnect", "https://fonts.googleapis.com");
         settings.addMetaTag("description", DESCRIPTION);
     }
 }

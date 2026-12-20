@@ -15,6 +15,10 @@ spring:
     resources:
       # /icons/** dari classpath META-INF/resources; /uploads/** dilayani UploadController dari database
       static-locations: classpath:/META-INF/resources/,classpath:/resources/,classpath:/static/,classpath:/public/
+      cache:
+        cachecontrol:
+          max-age: 30d
+          cache-public: true
 
 server:
   port: ${PORT:${APP_PORT:8080}}

@@ -255,10 +255,92 @@ abstract class HtmlPage extends Div {
 
     private final Map<String, Upload> uploads = new TreeMap<>();
 
-    /** Memuat lapisan efek prototipe (tema gelap, mode ringan, musik, partikel) satu kali per tab. */
+    /**
+     * Memuat lapisan efek prototipe (tema gelap, mode ringan, musik, partikel) satu kali per tab. Font Google
+     * dimuat tanpa memblokir render pertama (media=print lalu diganti all saat selesai diunduh).
+     */
     private static final String FX = "if (!window.__dsFxLoad) { window.__dsFxLoad = 1;"
             + " const s = document.createElement('script'); s.src = 'delshare-fx.js'; s.defer = true;"
-            + " document.head.appendChild(s); }";
+            + " document.head.appendChild(s);"
+            + " const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com';"
+            + " pc.crossOrigin = ''; document.head.appendChild(pc);"
+            + " const f = document.createElement('link'); f.rel = 'stylesheet'; f.media = 'print';"
+            + " f.href = 'https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,400;0,500;0,700;1,400;1,700"
+            + "&family=Ubuntu+Mono:wght@400;700&display=swap';"
+            + " f.onload = () => { f.media = 'all'; }; document.head.appendChild(f); }";
+
+    /**
+     * Perbaikan aksesibilitas di sisi klien (idempotent, dijalankan tiap render dan tiap DOM berubah): bahasa
+     * dokumen, landmark main, satu h1, urutan heading, label input/select, nama tautan ikon, dan alt gambar.
+     */
+    private static final String A11Y = """
+            const el = this;
+            document.documentElement.lang = 'id';
+            const names = { username: 'Username', fullName: 'Nama lengkap', pw: 'Password', pw2: 'Konfirmasi password',
+              angkatan: 'Angkatan', prodi: 'Program studi', nim: 'NIM', email: 'Email', wa: 'Nomor WhatsApp',
+              u: 'Username atau email', p: 'Password' };
+            const labelOf = (i) => {
+              if (names[i.name]) { return names[i.name]; }
+              if (i.getAttribute('placeholder')) { return i.getAttribute('placeholder'); }
+              let p = i.previousElementSibling;
+              while (p) {
+                const tx = (p.textContent || '').trim();
+                if (tx && tx.length <= 60) { return tx; }
+                p = p.previousElementSibling;
+              }
+              return i.name || 'Isian';
+            };
+            const fix = () => {
+              const mains = document.querySelectorAll('main,[role=main]');
+              if (mains.length === 0) { el.setAttribute('role', 'main'); el.setAttribute('data-auto-main', ''); }
+              else if (mains.length > 1 && el.hasAttribute('data-auto-main')) {
+                el.removeAttribute('role'); el.removeAttribute('data-auto-main');
+              }
+              const auto = el.querySelector('[data-auto-h1]');
+              const real = [...document.querySelectorAll('h1')].filter((h) => !h.hasAttribute('data-auto-h1'));
+              if (real.length === 0 && !auto) {
+                const h = document.createElement('h1');
+                h.className = 'sr-only'; h.setAttribute('data-auto-h1', '');
+                h.textContent = (document.title || 'DelShare').trim();
+                el.insertBefore(h, el.firstChild);
+              } else if (real.length > 0 && auto) { auto.remove(); }
+              let prev = (document.querySelector('h1') && !el.querySelector('h1')) ? 1 : 0;
+              el.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((h) => {
+                if (h.hasAttribute('data-fixlv')) { prev = Number(h.getAttribute('aria-level')); return; }
+                const lv = Number(h.tagName.charAt(1));
+                if (prev && lv > prev + 1) {
+                  h.setAttribute('role', 'heading'); h.setAttribute('aria-level', String(prev + 1));
+                  h.setAttribute('data-fixlv', ''); prev = prev + 1;
+                } else { prev = lv; }
+              });
+              el.querySelectorAll('input,select,textarea').forEach((i) => {
+                if (i.type === 'hidden' || i.type === 'checkbox' || i.type === 'radio') { return; }
+                if (i.getAttribute('aria-label') || i.getAttribute('aria-labelledby') || i.title) { return; }
+                if (i.labels && i.labels.length) { return; }
+                i.setAttribute('aria-label', labelOf(i));
+              });
+              el.querySelectorAll('a[href],button').forEach((a) => {
+                if (a.getAttribute('aria-label') || a.getAttribute('aria-labelledby') || a.title) { return; }
+                if ((a.innerText || '').trim()) { return; }
+                if ([...a.querySelectorAll('img')].some((m) => m.getAttribute('alt'))) { return; }
+                const tx = (a.textContent || '').trim();
+                let lb = tx || 'Tombol';
+                if (a.dataset.act === 'back') { lb = 'Kembali'; }
+                else if (a.dataset.toggle !== undefined) { lb = tx ? 'Menu akun ' + tx : 'Buka menu'; }
+                a.setAttribute('aria-label', lb);
+              });
+              el.querySelectorAll('img:not([alt])').forEach((m) => {
+                m.setAttribute('alt', /logo/i.test(m.getAttribute('src') || '') ? 'DelShare' : '');
+              });
+            };
+            if (!el.__a11y) {
+              el.__a11y = true;
+              let t = null;
+              new MutationObserver(() => { clearTimeout(t); t = setTimeout(fix, 150); })
+                .observe(el, { childList: true, subtree: true });
+            }
+            fix();
+            """;
 
     HtmlPage() {
         getElement().executeJs(JS);
@@ -269,6 +351,7 @@ abstract class HtmlPage extends Div {
     protected void render(String html) {
         removeAll();
         add(new Html("<div>" + Links.crawlable(html) + "</div>"));
+        getElement().executeJs(A11Y);
     }
 
     /** Menampilkan pesan pada elemen kesalahan inline (class "er") berdasarkan id. */
