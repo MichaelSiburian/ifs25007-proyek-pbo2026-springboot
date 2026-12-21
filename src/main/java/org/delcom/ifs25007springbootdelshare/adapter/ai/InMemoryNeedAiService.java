@@ -25,6 +25,14 @@ public class InMemoryNeedAiService implements INeedAiService {
             "Algoritma", List.of("kertas"),
             "Sistem Digital", List.of("kabel hdmi", "kalkulator"));
 
+    /** Nama lain per kunci NEED, agar nama mata kuliah di data kurikulum (huruf kecil) ikut cocok. */
+    static final Map<String, List<String>> ALIASES = Map.of(
+            "AOK", List.of("arsitektur dan organisasi komputer"),
+            "JARKOM", List.of("jaringan komputer"),
+            "Kalkulus", List.of("matematika dasar"),
+            "Pemrograman", List.of("pemograman"),
+            "Statistika", List.of("statistik"));
+
     static final List<String> KEYWORDS = List.of("mouse", "kalkulator", "alat tulis", "kertas", "penggaris", "kabel",
             "jas", "payung", "power bank", "kamera", "remote", "kemeja");
 
@@ -33,9 +41,14 @@ public class InMemoryNeedAiService implements INeedAiService {
         List<NeedSuggestion> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (String course : query.courses()) {
-            for (String kw : NEED.getOrDefault(course, List.of())) {
-                if (seen.add(kw)) {
-                    out.add(new NeedSuggestion(kw, "Rekomendasi untuk mata kuliah " + course));
+            for (String key : NEED.keySet().stream().sorted().toList()) {
+                if (!matches(course, key)) {
+                    continue;
+                }
+                for (String kw : NEED.get(key)) {
+                    if (seen.add(kw)) {
+                        out.add(new NeedSuggestion(kw, "Rekomendasi untuk mata kuliah " + course));
+                    }
                 }
             }
         }
@@ -47,5 +60,12 @@ public class InMemoryNeedAiService implements INeedAiService {
             }
         }
         return out;
+    }
+
+    /** Cocok bila nama mata kuliah memuat kunci atau salah satu nama lainnya (tanpa membedakan huruf besar). */
+    private static boolean matches(String course, String key) {
+        String c = course.toLowerCase(Locale.ROOT);
+        return c.contains(key.toLowerCase(Locale.ROOT)) || ALIASES.getOrDefault(key, List.of()).stream()
+                .anyMatch(c::contains);
     }
 }

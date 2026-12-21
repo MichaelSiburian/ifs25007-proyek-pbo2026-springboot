@@ -1,5 +1,6 @@
 package org.delcom.ifs25007springbootdelshare.config;
 
+import org.delcom.ifs25007springbootdelshare.adapter.academic.ClasspathCurriculumCatalog;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.AiRateLimiter;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.FakeAiProvider;
 import org.delcom.ifs25007springbootdelshare.adapter.ai.FallbackNeedAiService;
@@ -276,6 +277,17 @@ public class AppConfig {
             ILoanRepository loans, IConditionRepository checks, IFileStorage storage, Notifier notifier,
             Clock clock) {
         return new ReportUseCase(reports, users, items, loans, checks, storage, notifier, clock);
+    }
+
+    /** Kurikulum program studi yang dibundel di src/main/resources/academic (tanpa database). */
+    @Bean
+    public ICurriculumCatalog curriculumCatalog() {
+        return ClasspathCurriculumCatalog.bundled();
+    }
+
+    @Bean
+    public AcademicContext academicContext(ICurriculumCatalog catalog) {
+        return new AcademicContext(catalog);
     }
 
     @Bean

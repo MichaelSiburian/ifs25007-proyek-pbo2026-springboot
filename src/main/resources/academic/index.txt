@@ -1,0 +1,11 @@
+d3teknologiinformasi.md
+d3teknologikomputer.md
+d4teknologirekayasaperangkatlunak.md
+s1bioteknologi.md
+s1informatika.md
+s1manajemenrekayasa.md
+s1sistem,informasi.md
+s1teknikbioproses.md
+s1teknikelektro.md
+s1teknikmetalurgi.md
+s2kecerdasanbuatan.md

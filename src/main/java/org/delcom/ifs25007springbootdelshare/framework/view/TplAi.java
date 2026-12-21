@@ -38,6 +38,15 @@ final class TplAi {
     /** Formulir AI Search; cmd berisi isian sebelumnya (boleh null). */
     static String input(User me, List<String> prodi, List<String> angkatan, List<String> courses, AiSearchCommand cmd,
             List<AiSearchRecord> history, LocalDate today) {
+        return input(me, prodi, angkatan, courses, cmd, history, today, "", "");
+    }
+
+    /**
+     * Formulir dengan konteks akademik: note menjelaskan asal daftar mata kuliah, sem adalah semester pilihan manual
+     * ("" = sesuai angkatan). Tombol "Muat mata kuliah" memuat ulang daftar untuk prodi, angkatan, dan semester terpilih.
+     */
+    static String input(User me, List<String> prodi, List<String> angkatan, List<String> courses, AiSearchCommand cmd,
+            List<AiSearchRecord> history, LocalDate today, String note, String sem) {
         String p = cmd == null ? me.prodi() : cmd.prodi();
         String a = cmd == null ? me.angkatan() : cmd.angkatan();
         List<String> mk = cmd == null ? List.of() : cmd.courses();
@@ -61,7 +70,7 @@ final class TplAi {
                 + "</div><div class=\"g2\"><div><label class=\"l\">Program Studi<i>*</i></label><select class=\"in\""
                 + " name=\"prodi\">" + opts(prodi, p, "Pilih program studi") + "</select></div><div><label class=\"l\">"
                 + "Angkatan<i>*</i></label><select class=\"in\" name=\"angkatan\">" + opts(angkatan, a, "Pilih tahun angkatan")
-                + "</select></div></div><label class=\"l\">Mata kuliah<i>*</i></label><div class=\"in\" data-toggle=\"ovmk\""
+                + "</select></div></div>" + semesterPicker(sem, note) + "<label class=\"l\">Mata kuliah<i>*</i></label><div class=\"in\" data-toggle=\"ovmk\""
                 + " data-sum=\"mk\" data-ph=\"Bisa memilih lebih dari satu\" style=\"cursor:pointer;color:var("
                 + (mk.isEmpty() ? "--mu" : "--tx") + ")\">" + (mk.isEmpty() ? "Bisa memilih lebih dari satu"
                         : esc(String.join(", ", mk))) + "</div>" + sheet
@@ -77,6 +86,19 @@ final class TplAi {
                 + " name=\"wdate\" min=\"" + today + "\" style=\"position:absolute;inset:0;opacity:0;width:100%\"></label>"
                 + "</div><div class=\"er\" id=\"aie\"></div><button class=\"btn bb\" style=\"padding:12px 24px\""
                 + act("run", "") + ">Cari dengan AI</button></div><div>" + side + history(history) + "</div></div>";
+    }
+
+    /** Pilihan semester manual, tombol muat ulang, dan keterangan asal daftar mata kuliah. */
+    private static String semesterPicker(String sem, String note) {
+        StringBuilder b = new StringBuilder("<label class=\"l\" for=\"ai-sem\">Semester</label><div class=\"row\" style=\"flex-wrap:wrap\">"
+                + "<select class=\"in\" id=\"ai-sem\" name=\"sem\" style=\"flex:1;min-width:160px\"><option value=\"\">Sesuai angkatan</option>");
+        for (int n = 1; n <= 8; n++) {
+            b.append("<option value=\"").append(n).append("\"").append(String.valueOf(n).equals(sem) ? " selected" : "")
+                    .append(">Semester ").append(n).append("</option>");
+        }
+        return b.append("</select><button class=\"btn bo bs\"").append(act("ctx", ""))
+                .append(">Muat mata kuliah</button></div><div class=\"sm\" id=\"aictx\">").append(esc(note))
+                .append("</div>").toString();
     }
 
     /** Riwayat pencarian tersimpan (fitur versi Spring Boot) dalam gaya kartu prototipe. */
