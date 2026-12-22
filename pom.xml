@@ -18,7 +18,8 @@
 
     <properties>
         <java.version>25</java.version>
-        <vaadin.version>25.3.4</vaadin.version>
+        <tomcat.version>11.0.29</tomcat.version>
+        <vaadin.version>25.3.10</vaadin.version>
         <zxing.version>3.5.3</zxing.version>
         <jacoco.version>0.8.14</jacoco.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
