@@ -28,10 +28,15 @@ public class ClasspathCurriculumCatalog implements ICurriculumCatalog {
     public ClasspathCurriculumCatalog(Map<String, String> files) {
         Map<String, CurriculumEntry> built = new TreeMap<>();
         files.forEach((file, content) -> {
-            String slug = ICurriculumCatalog.slug(file.replaceFirst("\\.[^.]*$", ""));
+            String slug = ICurriculumCatalog.slug(baseName(file));
             built.put(slug, entry(slug, content));
         });
         this.entries = Collections.unmodifiableMap(built);
+    }
+
+    private static String baseName(String file) {
+        int dot = file.lastIndexOf('.');
+        return dot < 0 ? file : file.substring(0, dot);
     }
 
     /** Membaca berkas yang dibundel di classpath. */

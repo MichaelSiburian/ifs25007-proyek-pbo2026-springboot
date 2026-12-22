@@ -17,8 +17,7 @@ final class CurriculumParser {
 
     private static final Pattern HEADER = Pattern.compile("data kurikulum (\\d{4})", Pattern.CASE_INSENSITIVE);
     private static final Pattern SEMESTER = Pattern.compile("Semester ([IVX]+)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ITEM = Pattern.compile("-\\s*(.+?)\\s*");
-    private static final Pattern PRACTICUM = Pattern.compile("(.*?)\\s*\\(\\+P\\)");
+    private static final String PRACTICUM_MARK = "(+P)";
     private static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"};
 
     /** Berkas tidak dapat dipakai; pesannya menjadi alasan "belum tersedia". */
@@ -39,7 +38,6 @@ final class CurriculumParser {
         List<Course> current = null;
         for (String line : lines.subList(hasYear ? 1 : 0, lines.size())) {
             Matcher sem = SEMESTER.matcher(line);
-            Matcher item = ITEM.matcher(line);
             if (sem.matches()) {
                 int number = roman(sem.group(1));
                 if (number != semesters.size() + 1) {
@@ -48,8 +46,8 @@ final class CurriculumParser {
                 }
                 current = new ArrayList<>();
                 semesters.add(current);
-            } else if (item.matches() && current != null) {
-                current.add(course(item.group(1)));
+            } else if (line.length() > 1 && line.startsWith("-") && current != null) {
+                current.add(course(line.substring(1).strip()));
             } else {
                 throw new InvalidCurriculum("baris tidak dikenali: '" + line + "'");
             }
@@ -61,8 +59,10 @@ final class CurriculumParser {
     }
 
     private static Course course(String text) {
-        Matcher p = PRACTICUM.matcher(text);
-        return p.matches() ? new Course(p.group(1), true) : new Course(text, false);
+        if (!text.endsWith(PRACTICUM_MARK)) {
+            return new Course(text, false);
+        }
+        return new Course(text.substring(0, text.length() - PRACTICUM_MARK.length()).stripTrailing(), true);
     }
 
     private static int roman(String text) throws InvalidCurriculum {
